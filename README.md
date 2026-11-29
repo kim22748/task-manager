@@ -96,6 +96,129 @@ python3 server.py --reset-demo # 데이터를 더미데이터로 되돌리고 �
 - `--create-admin`은 이미 있는 사번을 넣으면 그 사람을 사이트관리자로 올릴지 묻습니다(비밀번호를 잊은 관리자를 다른 관리자가 없을 때 되살리는 용도로도 씀: 다른 관리자가 있으면 사용자 관리의 '비밀번호 초기화'를 쓰세요).
 - 관리자 지정·해제, 서버 PC에서 만든 관리자는 사용자 관리의 처리 이력에 남습니다. 마지막 사이트관리자는 해제·비활성화할 수 없습니다.
 
+## 리눅스 서버에서 상시 운영하기 (systemd — 꺼지면 자동 재시작)
+아래 예시는 설치 경로 `/opt/taskflow`, 서비스 계정 `taskflow`, 포트 `8885` 기준입니다. 다른 값을 쓰면 명령과 설정 파일에서 함께 바꾸세요. 명령은 `sudo` 권한이 있는 계정으로 실행합니다.
+
+### 1. 준비
+```bash
+python3 --version                                  # 3.7 이상이면 됨 (추가 설치 패키지 없음)
+# RHEL·Rocky 8 처럼 기본 python3 가 3.6 이면 python3.11 등을 설치해, 아래 명령과 서비스 파일의 python3 를 그 경로로 바꿉니다
+sudo useradd --system --home /opt/taskflow --shell /usr/sbin/nologin taskflow   # 서버 전용 계정 (로그인 불가)
+sudo mkdir -p /opt/taskflow
+```
+
+### 2. 코드 복사 (data 폴더 제외)
+```bash
+# 방법 A: git 으로 받기
+sudo git clone https://github.com/kim22748/task-manager.git /opt/taskflow
+# 방법 B: 압축 파일·USB 로 옮긴 경우 — data/ 와 .claude/ 는 빼고 복사
+sudo rsync -a --exclude data --exclude .claude --exclude .git ./ /opt/taskflow/
+
+sudo chown -R taskflow:taskflow /opt/taskflow
+sudo chmod 750 /opt/taskflow
+```
+- **`data/` 는 절대 복사하지 않습니다.** 시연용 더미데이터·시연 계정이 들어 있고, 운영 모드는 빈 `data/` 에서만 시작됩니다.
+
+### 3. 첫 사이트관리자 만들기 (운영 모드로 고정됨)
+```bash
+cd /opt/taskflow
+sudo -u taskflow python3 server.py --create-admin   # 사번·이름·소속부서·이메일, 비밀번호(화면에 안 보임, 두 번)
+ls data/                                            # PRODUCTION, taskflow.db 가 생겼는지 확인
+```
+- 반드시 서비스 계정(`taskflow`)으로 실행해야 `data/` 의 파일 주인이 서비스와 같아집니다. `root` 로 만들면 서비스가 DB 에 쓰지 못합니다(그때는 `sudo chown -R taskflow:taskflow /opt/taskflow/data`).
+
+### 4. systemd 서비스 등록
+`/etc/systemd/system/taskflow.service` 파일을 만듭니다.
+```ini
+[Unit]
+Description=TaskFlow (과제 관리 홈페이지)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=taskflow
+Group=taskflow
+WorkingDirectory=/opt/taskflow
+ExecStart=/usr/bin/python3 server.py --host 127.0.0.1 --port 8885
+Restart=always
+RestartSec=10
+Environment=PYTHONIOENCODING=utf-8
+Environment=PYTHONUNBUFFERED=1
+# 보안 강화: 시스템 파일은 읽기 전용, 쓰기는 data 폴더만
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/taskflow/data
+
+[Install]
+WantedBy=multi-user.target
+```
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now taskflow     # 부팅할 때 자동 시작 + 지금 시작
+sudo systemctl status taskflow           # active (running), 로그 첫 줄에 [운영 모드] 확인
+```
+- `Restart=always` + `RestartSec=10`: 서버가 어떤 이유로든 꺼지면 10초 뒤 다시 켭니다. 서버 PC 를 재부팅해도 자동으로 시작합니다.
+- `ExecStart` 의 `--host`:
+  - **Nginx 등 앞단 웹서버를 둘 때(권장)**: `127.0.0.1` 그대로 — 서버 PC 밖에서는 8885 에 직접 접속할 수 없습니다. 아래 6번 참고.
+  - **앞단 없이 바로 쓸 때**: `0.0.0.0` 으로 바꾸고 방화벽에서 8885 를 사내망에만 엽니다. 예) `sudo firewall-cmd --permanent --add-rich-rule='rule family=ipv4 source address=10.0.0.0/8 port port=8885 protocol=tcp accept' && sudo firewall-cmd --reload` (Ubuntu 는 `sudo ufw allow from 10.0.0.0/8 to any port 8885 proto tcp`). 이 경우 통신이 암호화되지 않습니다.
+- `/usr/bin/python3` 경로는 `which python3` 로 확인해 맞춥니다.
+
+### 5. 자주 쓰는 명령
+| 하려는 일 | 명령 |
+|---|---|
+| 상태 보기 | `sudo systemctl status taskflow` |
+| 로그 보기(실시간) | `sudo journalctl -u taskflow -f` |
+| 오늘 로그 | `sudo journalctl -u taskflow --since today` |
+| 다시 시작 | `sudo systemctl restart taskflow` |
+| 멈추기 / 시작 | `sudo systemctl stop taskflow` / `sudo systemctl start taskflow` |
+| 자동 시작 끄기 | `sudo systemctl disable taskflow` |
+| 관리자 추가·복구 | `cd /opt/taskflow && sudo -u taskflow python3 server.py --create-admin` (서버가 켜져 있어도 됨) |
+
+### 6. (권장) Nginx 로 HTTPS 붙이기
+서버는 HTTP 만 지원하므로, 비밀번호가 암호화되어 오가게 하려면 앞단에 Nginx 를 두고 인증서를 붙입니다. 서버는 `127.0.0.1:8885` 로만 받게 둡니다.
+```nginx
+server {
+    listen 443 ssl;
+    server_name taskflow.example.lh.or.kr;            # 사내 도메인
+    ssl_certificate     /etc/nginx/certs/taskflow.crt; # 사내 인증서
+    ssl_certificate_key /etc/nginx/certs/taskflow.key;
+    client_max_body_size 25m;                          # 첨부 파일 20MB + 여유 (기본 1MB 면 업로드가 막힘)
+
+    location / {
+        proxy_pass http://127.0.0.1:8885;
+        proxy_set_header Host $host;                   # 꼭 필요: 서버가 Origin 과 Host 를 비교해 다른 사이트의 요청을 막음
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 300s;                       # 유사과제 AI 묶기는 2~3분 걸릴 수 있음
+    }
+}
+server { listen 80; server_name taskflow.example.lh.or.kr; return 301 https://$host$request_uri; }
+```
+- Nginx 뒤에서는 서버가 보는 접속 IP 가 모두 `127.0.0.1` 이라, 로그인 5회 실패 잠금이 IP 구분 없이 '사번' 단위로 걸립니다(보안상 문제는 없음).
+
+### 7. 매일 자동 백업 (cron)
+`sudo crontab -u taskflow -e` 로 아래 두 줄을 넣습니다. 새벽 2시에 DB 를 백업하고, 30일 지난 백업은 지웁니다.
+```cron
+0 2 * * * cd /opt/taskflow && /usr/bin/python3 server.py --backup data/backups/taskflow-$(date +\%F).db >> data/backups/backup.log 2>&1
+30 2 * * * find /opt/taskflow/data/backups -name 'taskflow-*.db' -mtime +30 -delete
+```
+- `--backup` 은 서버가 켜져 있어도 안전합니다(SQLite 온라인 백업). cron 안에서는 `%` 를 `\%` 로 적어야 합니다.
+- 백업은 `data/` 아래에 두어야 웹으로 내려받을 수 없습니다(서버가 `/data` 경로를 막음). 사이트 폴더의 다른 곳에 두면 누구나 받을 수 있습니다.
+- DB 에는 첨부 파일 **내용**이 들어 있지 않습니다. 첨부까지 지키려면 `data/files`, `data/board_files` 도 함께 다른 서버·저장장치로 복사하세요. 예) `tar czf /backup/taskflow-$(date +%F).tgz -C /opt/taskflow data`
+- 복구: `sudo systemctl stop taskflow` → 백업 파일을 `data/taskflow.db` 로 복사(`-wal`, `-shm` 파일은 지움) → `sudo chown taskflow:taskflow data/taskflow.db` → `sudo systemctl start taskflow`. 실제 서비스 전에 한 번 복구 연습을 해 두세요.
+
+### 8. 새 버전으로 업데이트
+```bash
+cd /opt/taskflow
+sudo -u taskflow python3 server.py --backup data/backups/before-update-$(date +%F).db   # 먼저 백업
+sudo -u taskflow git pull                  # 또는 새 코드 파일을 복사 (data/ 는 덮어쓰지 않음)
+sudo systemctl restart taskflow
+sudo journalctl -u taskflow -n 20          # 오류 없이 [운영 모드] 로 켜졌는지 확인
+```
+- 화면 파일(css·js)은 서버가 매번 바뀌었는지 확인시키므로 직원들은 새로고침만 하면 새 화면을 봅니다.
+
 ## GitHub Pages — 디자인 확인 (https://kim22748.github.io/task-manager/)
 - 서버가 없으므로 로그인 없이 **디자인 미리보기** 모드로 열립니다(머리글에 주황색 '디자인 미리보기' 표시, 사이트관리자 화면 기준).
 - 브라우저 저장소가 비어 있으면 더미데이터로 채워 보여 줍니다. 여기서 바꾼 내용은 그 브라우저에만 남습니다.
