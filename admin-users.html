@@ -60,12 +60,14 @@ function render(){
   rows.innerHTML=list.slice((page-1)*PAGE,page*PAGE).map(u=>{
     let act='';
     if(u.status==='pending') act=`<button class="p" data-a="approve" data-id="${u.id}">승인</button><button class="danger" data-a="reject" data-id="${u.id}">반려</button>`;
-    else if(u.status==='active') act=`<button data-a="resetPassword" data-id="${u.id}">비밀번호 초기화</button><button class="danger" data-a="deactivate" data-id="${u.id}"${u.id===Auth.user.id?' disabled':''}>비활성화</button>`;
+    // 관리자 지정·해제: 관리자가 한 명뿐이면 퇴사·비밀번호 분실 때 막히므로 2명 이상 두기를 권한다. 마지막 관리자는 서버가 해제를 거절한다.
+    else if(u.status==='active') act=(u.role==='admin'?`<button data-a="revokeAdmin" data-id="${u.id}"${admins()<=1?' disabled title="마지막 사이트관리자는 해제할 수 없습니다"':''}>관리자 해제</button>`:`<button data-a="grantAdmin" data-id="${u.id}">관리자 지정</button>`)+`<button data-a="resetPassword" data-id="${u.id}">비밀번호 초기화</button><button class="danger" data-a="deactivate" data-id="${u.id}"${u.id===Auth.user.id?' disabled':''}>비활성화</button>`;
     else if(u.status==='inactive') act=`<button data-a="activate" data-id="${u.id}">활성화</button>`;
     return `<tr><td>${esc(u.name)}</td><td>${esc(u.empNo)}</td><td>${esc(u.dept)}</td><td>${esc(u.email)}</td><td>${Auth.tag(Auth.ROLE[u.role]||Auth.ROLE.user)}</td><td>${Auth.tag(Auth.STATUS[u.status])}</td><td>${day(u.createdAt)}</td><td>${day(u.lastLoginAt)}</td><td class="act">${act}</td></tr>`;
   }).join('')||'<tr><td class="empty" colspan="9">조건에 맞는 사용자가 없습니다.</td></tr>';
 }
-const ACTION={signup:'가입 신청',approve:'승인',reject:'반려',setRole:'역할 변경',deactivate:'비활성화',activate:'활성화',resetPassword:'비밀번호 초기화',password_change:'비밀번호 변경',login_locked:'로그인 잠김'};
+const admins=()=>users.filter(x=>x.role==='admin'&&x.status==='active').length;
+const ACTION={signup:'가입 신청',approve:'승인',reject:'반려',setRole:'역할 변경',grantAdmin:'관리자 지정',revokeAdmin:'관리자 해제',createAdmin:'관리자 생성(서버 PC)',deactivate:'비활성화',activate:'활성화',resetPassword:'비밀번호 초기화',password_change:'비밀번호 변경',login_locked:'로그인 잠김'};
 async function loadAudit(){
   const a=Auth.preview?[]:await Auth.api('GET','api/audit');
   auditRows.innerHTML=a.slice(0,50).map(r=>`<tr><td>${esc(r.at.replace('T',' ').slice(0,19))}</td><td>${esc(r.actor)}</td><td>${esc(ACTION[r.action]||r.action)}</td><td>${esc(r.target)}</td><td>${esc(r.detail)}</td></tr>`).join('')||'<tr><td class="empty" colspan="5">처리 이력이 없습니다.</td></tr>';
@@ -79,11 +81,14 @@ rows.onclick=async e=>{
   const b=e.target.closest('button[data-a]'); if(!b) return;
   if(Auth.preview){ msg(err,'디자인 미리보기에서는 처리할 수 없습니다. server.py(8885)로 실행한 주소에서 사이트관리자로 로그인해 주세요.'); return; }
   const a=b.dataset.a, u=users.find(x=>x.id==b.dataset.id);
-  const labels={approve:'승인',reject:'가입을 반려',deactivate:'비활성화',activate:'활성화',resetPassword:'비밀번호를 초기화'};
+  const labels={approve:'승인',reject:'가입을 반려',deactivate:'비활성화',activate:'활성화',resetPassword:'비밀번호를 초기화',grantAdmin:'사이트관리자로 지정',revokeAdmin:'일반회원으로 변경(관리자 해제)'};
+  if(a==='grantAdmin'&&!confirm(`${u.name}(${u.empNo}, ${u.dept}) 님을 사이트관리자로 지정할까요?\n\n사이트관리자는 모든 과제·사용자·사이트 설정을 관리할 수 있습니다.`)) return;
+  if(a==='revokeAdmin'&&!confirm(`${u.name}(${u.empNo}) 님의 사이트관리자 권한을 해제할까요?${u.id===Auth.user.id?'\n\n본인 권한을 해제하면 바로 일반회원 화면으로 바뀝니다.':''}`)) return;
   if(['reject','deactivate','resetPassword'].includes(a)&&!confirm(`${u.name}(${u.empNo}) 계정을 ${labels[a]}하시겠습니까?`)) return;
   try{
     const r=await Auth.api('PATCH',`api/users/${u.id}`,{action:a});
     msg(ok, a==='resetPassword'?`${u.name} 임시 비밀번호: ${r.tempPassword} (이 화면을 닫으면 다시 볼 수 없습니다. 본인에게 전달 후 변경하도록 안내하세요.)`:`${u.name}: ${labels[a]}했습니다.`);
+    if(a==='revokeAdmin'&&u.id===Auth.user.id){ location.href='dashboard.html'; return; }   // 본인 관리자 해제: 이 화면은 관리자 전용
     await load();
   }catch(ex){ msg(err,ex.message); }
 };

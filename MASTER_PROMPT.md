@@ -45,6 +45,13 @@
 - **화면에서는 과제를 그냥 '과제'라고 부릅니다**('AI 과제'라고 쓰지 않음). 'AI'는 'AI로 유사과제 묶기', 'AI 서비스 연결'처럼 AI(LLM) 기능 자체를 가리킬 때와 사이트 부제에만 씁니다. 아래 데이터 모델의 'AI 과제'는 코드·DB 안의 이름(`ai_projects`, `/api/ai-projects`, `AIStorage`)을 설명하기 위한 말입니다.
 - 한글 Windows 콘솔(cp949)에서도 서버가 꺼지지 않게 합니다. 안내 문구를 출력하기 전에 표준 출력을 `errors="replace"`로 바꿉니다.
 
+## 시연 모드와 운영 모드 (`runmode.py`)
+
+- **시연 모드(기본)**: DB가 비어 있으면 더미데이터와 시연 계정을 넣고, 로그인 화면에 시연 계정 버튼(`GET /api/auth/mode` → `{"demo": true}`일 때만), 콘솔에 시연 비밀번호를 보여 줍니다.
+- **운영 모드**: 빈 `data/`에서 `python server.py --create-admin`(또는 `--production`, 환경 변수 `TASKFLOW_PRODUCTION=1`)으로 처음 시작하면 정해지고 `data/PRODUCTION` 표시 파일로 고정됩니다. 더미데이터·시연 계정을 넣지 않고, `--reset-demo`를 거절하며, 사용 중인 사이트관리자가 없으면 서버가 켜지지 않고 `--create-admin` 안내만 출력합니다. 이미 더미데이터가 든 DB를 운영 모드로 바꾸는 것은 거절합니다.
+- **`--create-admin`**: 서버 PC 콘솔에서 사번·이름·소속부서·이메일과 비밀번호(getpass, 두 번, 가입과 같은 규칙)를 받아 사이트관리자를 만들거나, 이미 있는 사번이면 사이트관리자로 올릴지 묻습니다. 처리 이력에 남깁니다. 웹에는 첫 관리자를 만드는 경로를 두지 않습니다.
+- **사용자 관리의 '관리자 지정·해제'**(`PATCH /api/users/<id>` `{action: grantAdmin|revokeAdmin}`): 사용 중인 일반회원만 지정, 마지막 사이트관리자는 해제·비활성화 불가, 해제된 사람의 다른 로그인은 끊습니다. 관리자를 2명 이상 두도록 안내합니다.
+
 ## 두 가지 실행 모드
 
 같은 HTML 파일이 두 가지 방식으로 열립니다. 화면 코드는 저장 모듈만 부르고, 어느 모드인지는 저장 모듈이 판단합니다.
@@ -70,7 +77,7 @@ Ant Design Pro의 화면 구성을 참고합니다(코드는 가져오지 않음
 
 ## 사람과 권한
 
-- **계정 구분은 2종뿐**: 사이트관리자(`admin`, 설치 때 정한 계정 1개) / 일반회원(`user`, 가입한 모든 사람). 가입할 때 역할을 고르지 않습니다.
+- **계정 구분은 2종뿐**: 사이트관리자(`admin`, 서버 PC의 `--create-admin`으로 만들거나 사용자 관리에서 지정, 2명 이상 권장) / 일반회원(`user`, 가입한 모든 사람). 가입할 때 역할을 고르지 않습니다.
 - **과제책임자·과제참여자는 사번으로 판단합니다**(이름으로 비교하지 않음 — 동명이인이 남의 과제를 다루지 못하게). 과제에 `ownerEmpNo`(과제), `assigneeEmpNo`(과제 진행)를 둡니다. 일반회원이 신청하면 신청자 사번, 사이트관리자가 등록·수정·엑셀 올리기를 하면 과제책임자 칸의 이름으로 사용자를 찾되 같은 이름이 둘 이상이면 거절하고 사번(6자리)을 넣게 합니다. 사용자 목록에 없는 이름은 사번 없이 저장하고 사이트관리자만 관리합니다.
 - **과제책임자·과제참여자는 계정이 아니라 과제별 역할**입니다. 과제를 등록한 사람이 그 과제의 과제책임자, 과제책임자가 초대한 사람이 그 과제의 과제참여자입니다. 한 사람이 A과제의 책임자이면서 B과제의 참여자일 수 있습니다.
 - 사용자 상태: 승인 대기(`pending`) / 사용 중(`active`) / 비활성(`inactive`) / 반려(`rejected`). 가입하면 승인 대기이고, 사이트관리자가 승인해야 로그인할 수 있습니다.
@@ -252,7 +259,7 @@ Ant Design Pro의 화면 구성을 참고합니다(코드는 가져오지 않음
 | 영역 | 주소 |
 |---|---|
 | 인증 | `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/password` |
-| 사용자 | `GET /api/users`(관리자), `PATCH /api/users/<id>` `{action: approve\|reject\|deactivate\|activate\|resetPassword}`(관리자), `GET /api/users/directory`(사용 중인 사용자의 id·사번·이름·부서), `GET /api/audit`(관리자) |
+| 사용자 | `GET /api/users`(관리자), `PATCH /api/users/<id>` `{action: approve\|reject\|deactivate\|activate\|resetPassword\|grantAdmin\|revokeAdmin}`(관리자), `GET /api/auth/mode`(로그인 없이, 시연 모드인지), `GET /api/users/directory`(사용 중인 사용자의 id·사번·이름·부서), `GET /api/audit`(관리자) |
 | 과제 진행 | `GET /api/tasks`, `PATCH /api/tasks/<id>` `{progress, memo, due, priority, participants:[사번], pubRequested, registered+approver+regReason, useEnded}` |
 | 첨부 | `GET /api/tasks/<id>/files`, `POST /api/tasks/<id>/files?name=..&note=..`(본문 = 파일 내용), `GET` · `DELETE /api/tasks/<id>/files/<fid>` |
 | AI 과제 | `GET` · `POST /api/ai-projects`(일반회원이 보내면 신청으로 넘겨 202), `PUT` · `DELETE /api/ai-projects/<id>`, `POST /api/ai-projects/bulk-delete` |
@@ -307,6 +314,7 @@ storage.js            과제 진행 저장 모듈 + TaskState(개발단계·활�
 ai-storage.js         AI 과제 저장 모듈
 file-storage.js       첨부 모듈 (서버 API ↔ IndexedDB)
 demo-data.json demo-data.js demo-similar-result.json
+runmode.py            시연/운영 모드 판정 (다른 모듈보다 먼저 읽힘)
 db.py                 저장 계층 (SQLite 연결·트랜잭션·표 구조·백업)
 server.py             정적 파일 + REST API + 1:1 동기화 + 권한·활용상태 규칙
 auth_users.py         로그인·가입·사용자 관리

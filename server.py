@@ -73,13 +73,14 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
+import runmode  # 시연/운영 모드 — 다른 모듈보다 먼저 (운영 모드면 더미데이터를 넣지 않는다)
 import db  # 저장 계층 (SQLite)
 import approval  # 신규 과제 등록 신청·승인 (data/project_requests.json)
 import board  # 공유 게시판 (data/board.json, data/board_files/)
 import similar_llm  # 유사과제 탐색 AI(LLM) 창구 (A04)
 import work_log  # AI 과제 삭제·엑셀 올리기 작업 기록 (data/work_log.jsonl)
 import xlsx_util  # 엑셀(.xlsx) 쓰기·읽기 (표준 라이브러리만)
-from auth_users import DEFAULT_SEED_PASSWORD, DEMO_FILE, AuthMixin, ValidationError, users_store
+from auth_users import DEFAULT_SEED_PASSWORD, DEMO_FILE, AuthMixin, ValidationError, active_admin_count, create_admin_cli, users_store
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_FILE = BASE_DIR / "data" / "tasks.json"
@@ -665,7 +666,7 @@ def resolve_owner(fields, emp=None):
     return fields
 
 
-_demo_tasks, _demo_ai = demo_items()
+_demo_tasks, _demo_ai = (None, None) if runmode.PRODUCTION else demo_items()   # 운영 모드는 빈 상태로 시작
 store = TaskStore(DATA_FILE, seed=_demo_tasks)
 ai_store = AIProjectStore(AI_DATA_FILE, seed=_demo_ai)
 
@@ -1488,6 +1489,8 @@ def main():
     parser.add_argument("--port", type=int, default=8885)
     parser.add_argument("--reset-demo", action="store_true", help="과제·AI 과제·사용자를 demo-data.json 더미데이터로 되돌린 뒤 시작")
     parser.add_argument("--backup", metavar="파일", help="DB 전체를 이 파일로 복사하고 끝낸다 (서버가 켜져 있어도 안전)")
+    parser.add_argument("--production", action="store_true", help="운영 모드로 처음 시작 (빈 data 폴더에서만. 더미데이터·시연 계정 없음, runmode.py 참고)")
+    parser.add_argument("--create-admin", action="store_true", help="서버 PC에서 사이트관리자 계정을 만들고 끝낸다 (처음 설치면 운영 모드로 시작)")
     args = parser.parse_args()
     for stream in (sys.stdout, sys.stderr):     # 한글 Windows 콘솔(cp949)에서 안내 문구의 특수문자 때문에 서버가 꺼지지 않게
         try:
@@ -1497,12 +1500,23 @@ def main():
     if args.backup:
         print(f"백업했습니다: {db.backup(args.backup)}")
         return
+    if args.create_admin:
+        create_admin_cli()
+        return
     if args.reset_demo:
+        if runmode.PRODUCTION:   # 운영 데이터를 더미데이터로 덮어쓰지 않게
+            print("운영 모드에서는 --reset-demo 를 쓸 수 없습니다. (모든 과제·사용자·첨부가 지워집니다)")
+            sys.exit(2)
         reset_demo()
         print("더미데이터로 되돌렸습니다: 과제·AI 과제·사용자 (첨부 파일 삭제)")
+    if runmode.PRODUCTION and active_admin_count() == 0:
+        print("사이트관리자 계정이 없습니다. 먼저 서버 PC에서 아래 명령으로 관리자를 만드세요.")
+        print("    python server.py --create-admin")
+        sys.exit(2)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f"과제 관리 서버: http://{args.host}:{args.port}  (저장: {db.DB_FILE})")
-    print(f"시연 계정: 100001 김하늘(사이트관리자) / 100002 이도윤·100007 오세훈(일반회원) — 비밀번호 {DEFAULT_SEED_PASSWORD}")
+    print(f"과제 관리 서버: http://{args.host}:{args.port}  (저장: {db.DB_FILE})  [{'운영' if runmode.PRODUCTION else '시연'} 모드]")
+    if not runmode.PRODUCTION:
+        print(f"시연 계정: 100001 김하늘(사이트관리자) / 100002 이도윤·100007 오세훈(일반회원) — 비밀번호 {DEFAULT_SEED_PASSWORD}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
