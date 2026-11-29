@@ -108,7 +108,38 @@ const Auth = (() => {
     }
   }
 
+  // ---- 사이트 제목·소제목 (사이트 설정 → 타이틀 설정) ----
+  // HTML 에는 기본값(TaskFlow)이 적혀 있고, 서버에 저장된 값으로 바꿔 보여 준다. 마지막 값을 브라우저에 기억해 두어
+  // 화면을 열 때 기본값이 잠깐 보였다 바뀌는 깜빡임을 줄인다. 서버가 없으면(미리보기) 기본값 그대로.
+  const SITE_KEY = 'tf_site';
+  const BASE_TITLE = 'TaskFlow';
+  function applySite(s) {
+    if (!s || !s.title) return;
+    const side = document.querySelector('aside h1 a');
+    if (side) side.textContent = s.title;
+    const sub = document.querySelector('aside .brand-sub');
+    if (sub) { sub.textContent = s.subtitle || ''; sub.hidden = !s.subtitle; }
+    // 사이드바가 없는 로그인 화면: 제목이 사이트 이름인 경우만 (회원가입 화면의 '회원가입' 제목·안내는 그대로 둔다)
+    const box = document.querySelector('.authbox h1');
+    if (box && (box.textContent === BASE_TITLE || box.dataset.site)) {
+      box.textContent = s.title; box.dataset.site = '1';
+      const lsub = box.nextElementSibling;
+      if (lsub && lsub.classList.contains('sub') && s.subtitle) lsub.textContent = s.subtitle;
+    }
+    const t = document.title, i = t.indexOf(' · ');
+    if (i >= 0) document.title = s.title + t.slice(i);
+  }
+  try { applySite(JSON.parse(localStorage.getItem(SITE_KEY) || 'null')); } catch (e) {}
+  const siteReady = location.protocol === 'file:' ? Promise.resolve(null)
+    : fetch('api/site', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null).then(s => {
+      if (s && s.title) { applySite(s); try { localStorage.setItem(SITE_KEY, JSON.stringify(s)); } catch (e) {} }
+      return s;
+    });
+  /** 타이틀 설정을 저장한 뒤 이 화면에도 바로 반영할 때 쓴다 */
+  function setSite(s) { applySite(s); try { localStorage.setItem(SITE_KEY, JSON.stringify(s)); } catch (e) {} }
+
   if (!guardOff) guard();
 
-  return { api, guard, probe, logout, nextPage, esc, tag, ROLE, STATUS, get user() { return user; }, get preview() { return preview; } };
+  return { api, guard, probe, logout, nextPage, esc, tag, ROLE, STATUS, siteReady, setSite, SITE_DEFAULT: { title: BASE_TITLE, subtitle: 'LH 현안해결형 AI 교육과제' },
+           get user() { return user; }, get preview() { return preview; } };
 })();

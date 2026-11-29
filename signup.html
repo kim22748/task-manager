@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TaskFlow · 회원가입</title><link rel="stylesheet" href="common.css"></head>
+<title>TaskFlow · 회원가입</title><link rel="stylesheet" href="common.css?v=20261129"></head>
 <body class="auth">
 <div class="authbox">
   <h1>회원가입</h1><p class="sub">가입 후 사이트관리자가 승인하면 <b>일반회원</b>으로 로그인할 수 있습니다.</p>
@@ -19,7 +19,7 @@
   <div class="hint" style="margin-top:12px">역할은 가입할 때 고르지 않습니다. 과제를 등록하면 그 과제의 <b>과제책임자</b>가 되고, 과제책임자가 초대하면 그 과제의 <b>과제참여자</b>가 됩니다.</div>
   <div class="links"><a href="login.html">로그인으로 돌아가기</a></div>
 </div>
-<script src="auth.js" data-guard="off"></script>
+<script src="auth.js?v=20261129" data-guard="off"></script>
 <script>
 let isPreview=false;
 Auth.probe().then(r=>{ if(r.preview){ isPreview=true; pv.hidden=false; } });

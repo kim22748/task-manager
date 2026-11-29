@@ -641,6 +641,33 @@ def set_initial_due(dues):
             store._write(tasks)
 
 
+SITE_DEFAULT = {"title": "TaskFlow", "subtitle": "LH 현안해결형 AI 교육과제"}
+
+
+def site_get():
+    """사이트 제목·소제목 (사이트 설정 → 타이틀 설정). 저장한 적이 없으면 기본값."""
+    cur = db.setting_get("site", {}) or {}
+    return {k: (cur.get(k) if isinstance(cur.get(k), str) else v) for k, v in SITE_DEFAULT.items()}
+
+
+def clean_site(body):
+    """제목(필수, 30자)·소제목(선택, 60자). 줄바꿈·제어문자는 지운다 — 사이드바 한두 줄에 들어가야 하므로."""
+    def text(key, label, limit, required):
+        v = body.get(key)
+        if v is None:
+            v = ""
+        if not isinstance(v, str):
+            raise ValidationError(f"{label} 값이 올바르지 않습니다.")
+        v = re.sub(r"[\x00-\x1f\x7f]", " ", v).strip()
+        v = re.sub(r"\s+", " ", v)
+        if required and not v:
+            raise ValidationError(f"{label}을(를) 입력하세요.")
+        if len(v) > limit:
+            raise ValidationError(f"{label}은(는) {limit}자 이하로 입력하세요.")
+        return v
+    return {"title": text("title", "제목", 30, True), "subtitle": text("subtitle", "소제목", 60, False)}
+
+
 def resolve_owner(fields, emp=None):
     """과제책임자를 사번으로 정해 fields["ownerEmpNo"] 에 적는다. 권한은 이름이 아니라 이 사번으로 판단한다(동명이인 대비).
 
@@ -945,6 +972,13 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
         except ValueError:
             return None
 
+    def end_headers(self):
+        # 화면 파일은 브라우저가 저장해 둔 것을 쓰기 전에 서버에 바뀌었는지 묻게 한다(no-cache).
+        # 바뀌지 않았으면 304 로 짧게 답하므로 느려지지 않고, 고친 css·js 가 바로 반영된다.
+        if getattr(self, "_static", False):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def _route(self):
         return self.path.split("?")[0].rstrip("/")
 
@@ -1137,6 +1171,15 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
         self._handle(run)
 
     # ---- AI 과제 엑셀 (사이트관리자) ----
+    def _site_put(self):
+        """사이트 설정 → 타이틀 설정 저장 (사이트관리자만). 바꾼 내용은 작업 기록에 남긴다."""
+        me = self._require_admin_write()
+        new, old = clean_site(self._body()), site_get()
+        db.setting_set("site", new)
+        if new != old:
+            work_log.record(me, "site_title", [], detail=f"제목: {old['title']} → {new['title']} / 소제목: {old['subtitle'] or '(없음)'} → {new['subtitle'] or '(없음)'}")
+        self._json(HTTPStatus.OK, new)
+
     def _require_admin_write(self):
         self._check_origin()
         return self._require(admin=True)
@@ -1290,6 +1333,8 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
         route = self._route()
         if self.auth_get(route) or similar_llm.handle(self, "GET", route) or board.handle(self, "GET", route, store) or approval.handle(self, "GET", route, ai_store, sync_tasks_with_projects):
             return
+        if route == "/api/site":   # 사이트 제목·소제목: 로그인 화면에서도 쓰므로 로그인 없이 읽는다
+            return self._handle(lambda: self._json(HTTPStatus.OK, site_get()))
         m = FILE_ROUTE.match(route)
         if m:
             tid, fid = int(m.group(1)), m.group(2)
@@ -1312,6 +1357,7 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
         if (route.startswith("/api/") or route.startswith("/data") or route.endswith((".py", ".pyc"))
                 or "/." in route or "__pycache__" in route):
             return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+        self._static = True   # 화면 파일(html·css·js): 고친 뒤 예전 파일이 보이지 않게 매번 바뀌었는지 확인시킨다 (end_headers)
         return super().do_GET()
 
     def do_POST(self):
@@ -1379,6 +1425,8 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
             return
         if self._route() == "/api/categories":
             return self._handle(lambda: self._categories("PUT"))
+        if self._route() == "/api/site":
+            return self._handle(self._site_put)
         if not self._route().startswith("/api/ai-projects/"):
             return self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 

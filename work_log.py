@@ -19,7 +19,7 @@ import db
 LOG_FILE = Path(__file__).resolve().parent / "data" / "work_log.jsonl"
 ACTIONS = {"ai_delete": "과제 삭제", "ai_bulk_delete": "과제 선택 삭제", "ai_import": "과제 엑셀 올리기",
            "category_add": "분류 추가", "category_rename": "분류 이름 변경", "category_delete": "분류 삭제",
-           "task_cleanup": "과제 진행 정리"}
+           "task_cleanup": "과제 진행 정리", "site_title": "타이틀 변경"}
 MAX_ITEMS = 1000      # 한 기록에 남기는 과제 수 상한 (엑셀 올리기 최대 행 수와 같음)
 
 # 예전 기록 파일(data/work_log.jsonl)이 남아 있으면 처음 한 번 DB 로 옮긴다

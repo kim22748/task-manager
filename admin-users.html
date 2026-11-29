@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TaskFlow · 사용자 관리</title><link rel="stylesheet" href="common.css">
+<title>TaskFlow · 사용자 관리</title><link rel="stylesheet" href="common.css?v=20261129">
 <style>
   /* 요약 카드를 누르면 그 상태로 목록이 걸러진다 (대시보드의 카드와 같은 동작) */
   /* 작은 색상 버튼: 상태 색(--c)으로 점·숫자를 칠하고, 적용 중인 버튼은 그 색으로 채운다 */
@@ -17,7 +17,7 @@
   .stats button.stat:focus-visible{outline:2px solid var(--c);outline-offset:2px}
 </style></head>
 <body>
-<aside><h1><a href="index.html" title="처음 화면으로" style="display:inline;padding:0;color:inherit;background:none;text-decoration:none">TaskFlow</a></h1><a href="dashboard.html">대시보드</a><a class="child" href="overall.html">└ 세부 진행 현황</a><a class="child" href="progress.html">└ 내 과제 진행률</a><a href="board.html">공유 게시판</a><a href="similar.html">유사과제 탐색</a><a class="child" href="semantic-map.html">└ 의미 지도</a></aside>
+<aside><h1><a href="index.html" title="처음 화면으로" style="display:inline;padding:0;color:inherit;background:none;text-decoration:none">TaskFlow</a></h1><div class="brand-sub">LH 현안해결형 AI 교육과제</div><a href="dashboard.html">대시보드</a><a class="child" href="overall.html">└ 세부 진행 현황</a><a class="child" href="progress.html">└ 내 과제 진행률</a><a href="board.html">공유 게시판</a><a href="similar.html">유사과제 탐색</a><a class="child" href="semantic-map.html">└ 의미 지도</a></aside>
 <div class="main">
 <header>사용자 관리</header>
 <div class="content">
@@ -39,7 +39,7 @@
     <div class="tablewrap"><table><thead><tr><th>일시</th><th>처리자(사번)</th><th>작업</th><th>대상(사번)</th><th>비고</th></tr></thead><tbody id="auditRows"></tbody></table></div></div>
 </div></div>
 <script src="demo-data.js"></script>
-<script src="auth.js"></script>
+<script src="auth.js?v=20261129"></script>
 <script>
 const PAGE=10; let users=[], page=1; const esc=Auth.esc;
 const day=s=>s?s.slice(0,10):'-';

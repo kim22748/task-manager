@@ -247,10 +247,11 @@ Ant Design Pro의 화면 구성을 참고합니다(코드는 가져오지 않음
 ### 사용자 관리 (`admin-users.html`), 사이트 설정 (`settings.html`) — 사이트관리자 전용
 
 - 사용자 관리: 상단에 상태별 건수 **작은 색상 버튼**(전체·승인 대기·사용 중·비활성·반려, 누르면 그 상태로 걸러지고 선택된 버튼은 색으로 채움), 선택 상자와 검색, 10명씩 페이지, 줄마다 처리 버튼, 아래에 처리 이력 최근 50건. 자기 자신은 비활성화할 수 없습니다.
-- 사이트 설정 3개 탭:
+- 사이트 설정 4개 탭:
+  - 타이틀 설정(첫 탭) — 사이트 제목(필수, 30자)·소제목(선택, 60자, 비우면 숨김)과 사이드바 모양 미리보기, '기본값으로 채우기'. 저장하면 모든 화면 사이드바·로그인 화면·브라우저 탭 제목에 반영됩니다(`GET /api/site`는 로그인 없이, `PUT /api/site`는 사이트관리자). 화면은 마지막 값을 브라우저에 기억해 열 때 깜빡임을 줄이고, 바꾼 내용은 작업 기록에 남깁니다. 사이드바는 제목 아래에 소제목(12px, 옅은 글자)과 구분선을 두고 메뉴를 시작합니다.
   - AI 연결 — 서비스 종류(Anthropic / OpenAI 호환), 주소, 모델, API 키, '연결 테스트'. 키는 화면에 끝 4자리만 보여 주고, 서비스 종류나 주소를 바꾸면 키를 다시 넣게 합니다. 환경 변수 키가 있으면 그것이 우선합니다. 내부망의 vLLM·Ollama 같은 OpenAI 호환 서버를 연결할 수 있어야 합니다.
   - 분류 관리 — 추가·이름 변경·삭제, 분류별 과제 수. 과제가 있는 분류는 삭제할 수 없고, 이름을 바꾸면 그 분류의 과제도 함께 바뀝니다.
-  - 작업 기록 — 과제 삭제·엑셀 올리기·분류 변경·등록 승인/반려를 일시·처리자·건수·과제명으로.
+  - 작업 기록 — 과제 삭제·엑셀 올리기·분류 변경·타이틀 변경·등록 승인/반려를 일시·처리자·건수·과제명으로.
 
 ## 서버 API
 
@@ -265,6 +266,7 @@ Ant Design Pro의 화면 구성을 참고합니다(코드는 가져오지 않음
 | AI 과제 | `GET` · `POST /api/ai-projects`(일반회원이 보내면 신청으로 넘겨 202), `PUT` · `DELETE /api/ai-projects/<id>`, `POST /api/ai-projects/bulk-delete` |
 | 엑셀 | `GET /api/ai-projects/export`, `GET /api/ai-projects/template`, `POST /api/ai-projects/import?dry=1` |
 | 신청·승인 | `GET /api/project-requests`, `POST /api/project-requests/<id>/approve`, `POST …/reject` `{reason}`, `DELETE /api/project-requests/<id>` |
+| 사이트 | `GET /api/site`(로그인 없이), `PUT /api/site` `{title, subtitle}`(사이트관리자) |
 | 분류·기록 | `GET` · `POST` · `PUT` · `DELETE /api/categories`, `GET /api/work-log` |
 | 게시판 | `GET` · `POST /api/board`, `PATCH` · `DELETE /api/board/<id>`, `POST /api/board/<id>/files?name=..`, `GET` · `DELETE /api/board/<id>/files/<fileId>` |
 | AI | `GET /api/llm/status`, `GET` · `PUT` · `DELETE /api/llm/config`, `POST /api/llm/test`, `POST /api/similar/group` |
