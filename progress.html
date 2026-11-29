@@ -15,14 +15,15 @@
   aside a.child{padding:10px 24px 10px 40px;font-size:14px;color:rgba(255,255,255,.92);background:rgba(255,255,255,.08)}
   aside a.child.on{background:var(--primary);color:#fff}
   .main{flex:1;min-width:0}
-  header{height:64px;background:#fff;padding:0 24px;display:flex;align-items:center;box-shadow:0 1px 4px rgba(0,21,41,.08);font-weight:600}
+  header{height:64px;background:#fff;padding:0 24px;display:flex;align-items:center;gap:12px;box-shadow:0 1px 4px rgba(0,21,41,.08);font-weight:600}
+  header a{font-weight:400;font-size:14px;color:var(--primary);text-decoration:none}
   header small{margin-left:auto;font-weight:400;font-size:13px;color:var(--sub)}
   .content{padding:24px;display:grid;gap:16px}
   .card{background:#fff;border-radius:8px;padding:20px 24px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
   .card h2{margin:0 0 4px;font-size:16px;display:flex;align-items:center;gap:8px}
   .card h2 em{font-style:normal;font-weight:400;font-size:13px;color:var(--sub)}
   .desc{color:var(--sub);font-size:13px;margin:0 0 12px}
-  /* 묶음 색: 내 AI 과제(보라) · ① 개발진행중(파랑) · ② 신청대기중·게시검토중(주황) · ③ 게시활용중·활용종료(초록).
+  /* 묶음 색: 내 과제(보라) · ① 개발진행중(파랑) · ② 신청대기중·게시검토중(주황) · ③ 게시활용중·활용종료(초록).
      요약 카드, 진행 흐름 단계, 아래 목록 카드가 같은 색(--c)을 써서 서로 짝이 보이게 한다. */
   .c-ai{--c:#722ed1}.c-a{--c:#1677ff}.c-b{--c:#fa8c16}.c-c{--c:#52c41a}.c-p{--c:#13c2c2}   /* c-p = 참여 과제(청록) */
   .flow{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;padding:12px 16px}
@@ -93,6 +94,19 @@
   dialog ul{margin:0;padding-left:18px;font-size:13px;max-height:96px;overflow:auto}
   dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   dialog .dlgerr{color:#ff4d4f;font-size:13px;margin-top:8px;min-height:18px}
+  #reqCard{min-width:0}   /* 표(820px)는 카드 안에서 가로 스크롤 — 화면 전체를 넓히지 않게 */
+  button.danger{color:#ff4d4f;border-color:#ff4d4f}
+  .purpose{display:block;color:var(--sub);font-size:12px;margin-top:2px;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tag.acc{background:#f0f0f0;color:#595959;border:1px solid #d9d9d9}.tag.acc.pub{background:#e6f4ff;color:#0958d9;border-color:#91caff}
+  #reqDlg{width:min(560px,92vw)}
+  #reqDlg h3{word-break:break-word}
+  .rdtbl th,.rdtbl td{padding:8px;font-size:14px;vertical-align:top}
+  .rdtbl th{width:110px;white-space:nowrap;color:var(--sub);font-weight:400;background:none}
+  .rdtbl td{white-space:pre-wrap;word-break:break-word}
+  #newDlg{width:min(520px,92vw)}
+  #newDlg .radios{display:flex;gap:16px}
+  #newDlg .radios label{display:flex;align-items:center;gap:4px;margin:0;font-weight:400}
+  #newDlg .hintbox{margin-top:12px;font-size:13px}
   .reason{max-width:280px;white-space:pre-wrap;word-break:break-word}
   a.tlink{color:var(--primary);text-decoration:none;font-weight:600}
   a.tlink:hover{text-decoration:underline}
@@ -117,13 +131,14 @@
 <body>
 <aside><h1><a href="index.html" title="처음 화면으로" style="display:inline;padding:0;color:inherit;background:none;text-decoration:none">TaskFlow</a></h1><a href="dashboard.html">대시보드</a><a class="child" href="overall.html">└ 세부 진행 현황</a><a class="child on" href="progress.html">└ 내 과제 진행률</a><a href="board.html">공유 게시판</a><a href="similar.html">유사과제 탐색</a><a class="child" href="semantic-map.html">└ 의미 지도</a></aside>
 <div class="main">
-  <header>내 과제 진행률<small id="mode"></small></header>
+  <header><a href="dashboard.html">← 대시보드</a>내 과제 진행률<small id="mode"></small></header>
   <div class="content">
     <div class="card who">
       <label for="who">과제책임자</label>
       <select id="who" title="누구의 내 과제 진행률을 볼지 고릅니다"></select>
       <span class="sub" id="whoInfo"></span>
       <span class="grow"></span>
+      <button type="button" class="allbtn p" id="btnNew" title="새 과제를 등록합니다 (일반회원은 사이트관리자 승인 후 등록)">신규작성</button>
       <button type="button" class="allbtn" id="openAll" title="아래 목록 카드를 모두 펼칩니다">모두 펼치기</button>
       <button type="button" class="allbtn" id="closeAll" title="아래 목록 카드를 모두 접습니다">모두 접기</button>
     </div>
@@ -131,14 +146,24 @@
     <div class="notice err" id="err" hidden></div>
     <div class="notice ok" id="okmsg" hidden></div>
 
+    <!-- 신규 과제 등록 신청: 사이트관리자에게는 승인 대기 목록(승인·반려), 일반회원에게는 내 신청(취소·지우기). 서버로 열었을 때만 -->
+    <div class="card" id="reqCard" hidden>
+      <h2 id="reqTitle">신규 과제 등록 신청</h2>
+      <p class="desc" id="reqDesc"></p>
+      <div class="tablewrap"><table style="min-width:820px">
+        <thead><tr><th>명칭 / 목적</th><th>분류</th><th>신청자</th><th>공개 여부</th><th>신청일</th><th>신청 상태</th><th></th></tr></thead>
+        <tbody id="reqRows"></tbody>
+      </table></div>
+    </div>
+
     <div class="stats" id="stats"></div>
 
     <details class="card sec c-ai" id="secAI" open>
-      <summary><h2>내 AI 과제 <em id="cntAI"></em></h2><a class="goai" href="overall.html" style="font-size:13px;color:var(--primary);text-decoration:none">세부 진행 현황에서 관리 →</a></summary>
+      <summary><h2>내 과제 <em id="cntAI"></em></h2><a class="goai" href="overall.html" style="font-size:13px;color:var(--primary);text-decoration:none">세부 진행 현황에서 관리 →</a></summary>
       <div class="secbody">
       <p class="desc">세부 진행 현황에 <b>과제책임자</b>로 등록한 과제입니다. 개발단계는 진행률에 따라 자동으로 바뀝니다(0% 기획중 · 1~99% 개발중 · 100% 개발완료).</p>
       <div class="tablewrap"><table>
-        <thead><tr><th>명칭</th><th>분류</th><th>개발단계</th><th>소속부서</th><th>공개 여부</th><th>최종 수정</th><th></th></tr></thead>
+        <thead><tr><th>명칭</th><th>분류</th><th>개발단계</th><th>소속부서</th><th>공개 여부</th><th>최종 수정</th></tr></thead>
         <tbody id="rowsAI"></tbody>
       </table></div>
       <div class="morebar" id="moreAI"></div>
@@ -159,7 +184,7 @@
       <div class="secbody">
       <p class="desc">진행률은 여기서 <b>표시만</b> 됩니다. 바꾸려면 과제명이나 '상세'를 눌러 <b>과제 상세</b>에서 변경하세요. 변경 내용은 과제의 변경 이력에 기록됩니다.</p>
       <div class="tablewrap"><table>
-        <thead><tr><th>과제</th><th>과제책임자</th><th>마감일</th><th>진행률</th><th></th></tr></thead>
+        <thead><tr><th>과제</th><th>과제책임자</th><th>마감일</th><th>진행률</th></tr></thead>
         <tbody id="rowsA"></tbody>
       </table></div>
       <div class="morebar" id="moreA"></div>
@@ -198,7 +223,7 @@
       <div class="secbody">
       <p class="desc" id="descP"></p>
       <div class="tablewrap"><table>
-        <thead><tr><th>과제</th><th>과제책임자</th><th>상태</th><th>진행률</th><th>마감일</th><th></th></tr></thead>
+        <thead><tr><th>과제</th><th>과제책임자</th><th>상태</th><th>진행률</th><th>마감일</th></tr></thead>
         <tbody id="rowsP"></tbody>
       </table></div>
       <div class="morebar" id="moreP"></div>
@@ -216,6 +241,34 @@
     <textarea id="regReason" maxlength="500" placeholder="서비스 게시하는 사유를 입력하세요"></textarea>
     <div class="dlgerr" id="dlgErr"></div>
     <div class="btns"><button type="button" id="regCancel">취소</button><button type="submit" class="g">서비스 게시</button></div>
+  </form>
+</dialog>
+<!-- 신규 과제 등록 신청 내용 보기: 목록에서 과제명을 누르면 열린다 -->
+<dialog id="reqDlg">
+  <h3 id="rdTitle"></h3>
+  <table class="rdtbl"><tbody id="rdBody"></tbody></table>
+  <div class="btns" id="rdBtns"></div>
+</dialog>
+<!-- 신규작성: 세부 진행 현황(overall.html)의 신규작성과 같은 항목·같은 저장(AIStorage.create) -->
+<dialog id="newDlg">
+  <form id="newForm" method="dialog" novalidate>
+    <h3>과제 신규작성</h3>
+    <label for="nTitle">과제명칭 <i>*</i></label>
+    <input type="text" id="nTitle" maxlength="200" placeholder="과제의 타이틀">
+    <label for="nPurpose">과제설명 <i>*</i></label>
+    <textarea id="nPurpose" maxlength="2000" placeholder="과제를 만든 목적이나 활용하고 싶은 이유를 설명해 주세요."></textarea>
+    <label for="nCategory">분류 <i>*</i></label>
+    <select id="nCategory"></select>
+    <label for="nOwnerName">과제책임자 이름 <i>*</i></label>
+    <input type="text" id="nOwnerName" maxlength="50">
+    <label for="nOwnerDept">과제책임자 소속부서 <i>*</i></label>
+    <input type="text" id="nOwnerDept" maxlength="100">
+    <label>공개 여부 <i>*</i></label>
+    <div class="radios" id="nAccess"></div>
+    <div class="sub" style="margin-top:4px"><b>공개</b>: 로그인한 모든 사용자가 세부사항을 볼 수 있습니다. <b>비공개</b>: 과제책임자와 과제참여자만 볼 수 있습니다.</div>
+    <div class="notice warn hintbox" id="nReqHint" hidden>등록을 신청하면 <b>사이트관리자가 승인한 뒤</b> 과제로 등록됩니다. 승인 전에는 이 화면 위쪽 '내 신규 과제 등록 신청'에서 상태를 볼 수 있습니다.</div>
+    <div class="dlgerr" id="nErr"></div>
+    <div class="btns"><button type="button" id="nCancel">취소</button><button type="submit" class="p" id="nSave">등록</button></div>
   </form>
 </dialog>
 <script src="demo-data.js"></script>
@@ -245,7 +298,7 @@ async function loadFiles(){try{fileMap=await FileStorage.listMany(tasks)}catch(e
 let who='';
 const WHO_KEY='progress-who';
 const myName=()=>(typeof Auth!=='undefined'&&Auth.user&&!Auth.preview&&Auth.user.name)||'';
-// 선택 상자의 사람 목록: 과제 과제책임자 + AI 과제 책임자
+// 선택 상자의 사람 목록: 과제 과제책임자 + 과제 책임자
 // (과제를 등록하지 않고 참여만 하는 사람도 고를 수 있게 과제참여자 이름도 넣는다)
 const assignees=()=>[...new Set([...tasks.map(t=>(t.assignee||'').trim()),...aiItems.map(p=>(p.ownerName||'').trim()),...tasks.flatMap(t=>(t.participants||[]).map(p=>(p.name||'').trim()))].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
 // 참여 과제: 선택한 사람이 과제참여자로 들어 있는 과제. 로그인한 본인은 사번으로, 다른 사람은 이름(사용자 목록에 있으면 그 사번)으로 맞춘다.
@@ -263,11 +316,10 @@ const useTag=t=>{const u=statusOf(t);return `<span class="tag" style="background
 const isAdmin=()=>typeof Auth==='undefined'||!Auth.user||Auth.user.role==='admin';
 const canReq=t=>isAdmin()||(!!myName()&&(t.assignee||'').trim()===myName());
 const mine=t=>!who||(t.assignee||'').trim()===who;
-// 세부 진행 현황에도 같은 명칭·같은 책임자로 등록된 과제인지 (진행률 과제와 AI 과제의 연결 기준)
+// 세부 진행 현황에도 같은 명칭·같은 책임자로 등록된 과제인지 (진행률 과제와 과제의 연결 기준)
 const sameKey=s=>String(s||'').trim();
 const detailHref=t=>`task-detail.html?id=${encodeURIComponent(t.id)}&from=progress`;
 const aiLinked=t=>aiItems.some(p=>sameKey(p.title)===sameKey(t.title)&&sameKey(p.ownerName)===sameKey(t.assignee));
-const aiBadge=t=>aiLinked(t)?'<a class="tag ai" href="overall.html" title="세부 진행 현황에 등록된 과제입니다">AI 과제</a>':'';
 const mineAI=p=>!who||(p.ownerName||'').trim()===who;
 const focusId=new URLSearchParams(location.search).get('task'); // '세부 진행 현황'에서 넘어온 과제
 function pickWho(){
@@ -330,10 +382,10 @@ function render(){
   const all=mt.length?Math.round(mt.reduce((s,t)=>s+prog(t),0)/mt.length):0;
   const mp=aiItems.filter(mineAI).sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')));
   const P=tasks.filter(partOf).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
-  $('whoInfo').textContent=(mt.length?`${who?who+' 님의 ':'전체 '}과제 ${mt.length}건 · 전체 평균 진행률 ${all}%`:`${who?who+' 님의 ':''}과제가 없습니다.`)+` · AI 과제 ${mp.length}건`+(who?` · 참여 과제 ${P.length}건`:'');
+  $('whoInfo').textContent=(mt.length?`${who?who+' 님의 ':'전체 '}과제 ${mt.length}건 · 전체 평균 진행률 ${all}%`:`${who?who+' 님의 ':''}과제가 없습니다.`)+` · 과제 ${mp.length}건`+(who?` · 참여 과제 ${P.length}건`:'');
   $('stats').innerHTML=
     // 요약 카드를 누르면 같은 색의 아래 목록으로 이동한다(접혀 있으면 펼침)
-    `<a class="card stat c-ai" href="#secAI" data-go="secAI" title="내 AI 과제 목록으로 이동"><span>내 AI 과제</span><b>${mp.length}</b></a>`+
+    `<a class="card stat c-ai" href="#secAI" data-go="secAI" title="내 과제 목록으로 이동"><span>내 과제</span><b>${mp.length}</b></a>`+
     `<a class="card stat c-a" href="#secA" data-go="secA" title="① 개발진행중 과제 목록으로 이동"><span>개발진행중 과제</span><b>${A.length}</b></a>`+
     `<a class="card stat c-a" href="#secA" data-go="secA" title="① 개발진행중 과제 목록으로 이동"><span>개발진행중 평균 진행률</span><b>${A.length?avg+'%':'-'}</b></a>`+
     `<a class="card stat c-b" href="#secB" data-go="secB" title="② 신청대기중·게시검토중 목록으로 이동"><span>신청대기 · 게시검토</span><b>${B.filter(t=>!inReview(t)).length} · ${B.filter(inReview).length}</b></a>`+
@@ -346,18 +398,18 @@ function render(){
   $('rowsP').innerHTML=P.length?P.map(t=>{
     const dh=detailHref(t);
     return `<tr data-row="${t.id}" data-href="${dh}" class="clickrow" title="누르면 과제 상세로 이동합니다">
-    <td><a class="tlink" href="${dh}">${esc(t.title)}</a>${aiBadge(t)}${t.memo?`<div class="sub">${esc(t.memo)}</div>`:''}</td>
+    <td><a class="tlink" href="${dh}">${esc(t.title)}</a>${t.memo?`<div class="sub">${esc(t.memo)}</div>`:''}</td>
     <td>${esc(t.assignee)||'-'}</td>
     <td>${useTag(t)}</td>
     <td><div class="pbar"><div><i style="width:${prog(t)}%"></i></div><b>${prog(t)}%</b></div></td>
     <td>${dueTag(t)}</td>
-    <td class="act"><a class="btnlink" href="${dh}">상세</a></td></tr>`}).join('')
-    :`<tr><td colspan="6" class="empty">${esc(who)} 님이 과제참여자로 초대된 과제가 없습니다.</td></tr>`;
+    </tr>`}).join('')
+    :`<tr><td colspan="5" class="empty">${esc(who)} 님이 과제참여자로 초대된 과제가 없습니다.</td></tr>`;
   $('stepA').textContent=A.length+'건';$('stepB').textContent=B.length+'건';$('stepC').textContent=C.length+'건';
   $('cntA').textContent=A.length+'건';$('cntB').textContent=B.length+'건';$('cntC').textContent=C.length+'건';
   $('cntAI').textContent=mp.length+'건';
   $('rowsAI').innerHTML=mp.length?mp.map(p=>{
-    // 과제 상세로 이동: 연결된 진행률 과제(같은 명칭·책임자)가 있으면 그 과제 상세(+AI 과제 정보), 없으면 AI 과제 정보만 있는 상세
+    // 과제 상세로 이동: 연결된 진행률 과제(같은 명칭·책임자)가 있으면 그 과제 상세(+과제 정보), 없으면 과제 정보만 있는 상세
     const lt=tasks.find(t=>sameKey(t.title)===sameKey(p.title)&&sameKey(t.assignee)===sameKey(p.ownerName));
     // 개발단계는 연결된 과제의 진행률로 정한다 (연결된 과제가 없으면 저장된 값)
     const stg=lt?TaskState.devOf(lt):(p.stage||AI_STAGES[0]),idx=Math.max(0,AI_STAGES.indexOf(stg)),col=AI_COLOR[stg]||'#8c8c8c';
@@ -369,19 +421,19 @@ function render(){
         <div class="seg" style="--c:${col}" title="${AI_STAGES.map((s,i)=>(i===idx?'● ':'')+s).join(' → ')}">${AI_STAGES.map((s,i)=>`<i class="${i<=idx?'on':''}"></i>`).join('')}</div></td>
       <td>${esc(p.ownerDept)||'-'}</td><td>${esc(p.access)||'-'}</td>
       <td class="sub">${esc(String(p.updatedAt||p.createdAt||'').slice(0,10))||'-'}</td>
-      <td class="act"><a class="btnlink" href="${href}">상세</a></td></tr>`}).join('')
-    :`<tr><td colspan="7" class="empty">${who?`${esc(who)} 님이 과제책임자로 등록한 AI 과제가 없습니다.`:'등록된 AI 과제가 없습니다.'} <a class="tlink" href="overall.html">세부 진행 현황</a>에서 등록하세요.</td></tr>`;
+      </tr>`}).join('')
+    :`<tr><td colspan="6" class="empty">${who?`${esc(who)} 님이 과제책임자로 등록한 과제가 없습니다.`:'등록된 과제가 없습니다.'} <a class="tlink" href="overall.html">세부 진행 현황</a>에서 등록하세요.</td></tr>`;
 
   $('rowsA').innerHTML=A.length?A.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).map(t=>{
     // 진행률은 여기서 바꾸지 않고 표시만 한다. 변경은 과제 상세에서.
     const dh=detailHref(t);
     return `<tr data-row="${t.id}" data-href="${dh}" class="clickrow" title="누르면 과제 상세로 이동합니다 (진행률은 과제 상세에서 변경)">
-    <td><a class="tlink" href="${dh}">${esc(t.title)}</a>${aiBadge(t)}${t.memo?`<div class="sub">${esc(t.memo)}</div>`:''}</td>
+    <td><a class="tlink" href="${dh}">${esc(t.title)}</a>${t.memo?`<div class="sub">${esc(t.memo)}</div>`:''}</td>
     <td>${esc(t.assignee)||'-'}</td>
     <td>${dueTag(t)}</td>
     <td><div class="pbar"><div><i style="width:${prog(t)}%"></i></div><b>${prog(t)}%</b></div></td>
-    <td class="act"><a class="btnlink" href="${dh}">상세</a></td></tr>`}).join('')
-    :`<tr><td colspan="5" class="empty">${who?`${esc(who)} 님의 개발진행중인 과제가 없습니다.`:'개발진행중인 과제가 없습니다.'}</td></tr>`;
+    </tr>`}).join('')
+    :`<tr><td colspan="4" class="empty">${who?`${esc(who)} 님의 개발진행중인 과제가 없습니다.`:'개발진행중인 과제가 없습니다.'}</td></tr>`;
   $('reviewNote').textContent='';
 
   // ② 신청대기중: 과제책임자가 '게시 요청' → 게시검토중: 사이트관리자가 '서비스 게시'(체크해서 한 번에도 가능), 과제책임자는 '요청 취소'
@@ -391,7 +443,7 @@ function render(){
     const rv=inReview(t),dh=detailHref(t),req=canReq(t);
     return `<tr data-row="${t.id}">
     <td>${rv&&admin?`<input type="checkbox" data-chk="${t.id}" ${selected.has(String(t.id))?'checked':''}>`:''}</td>
-    <td><a class="tlink" href="${dh}">${esc(t.title)}</a>${aiBadge(t)}${t.memo?`<div class="sub">${esc(t.memo)}</div>`:''}</td>
+    <td><a class="tlink" href="${dh}">${esc(t.title)}</a>${t.memo?`<div class="sub">${esc(t.memo)}</div>`:''}</td>
     <td>${esc(t.assignee)||'-'}</td>
     <td>${useTag(t)}</td>
     <td>${dueTag(t)}</td>
@@ -409,19 +461,19 @@ function render(){
   $('rowsC').innerHTML=C.length?C.sort((a,b)=>(b.registeredAt||'').localeCompare(a.registeredAt||'')).map(t=>{
     const fs=fileMap[String(t.id)]||[],href=`task-detail.html?id=${encodeURIComponent(t.id)}&from=progress`;
     return `<tr data-row="${t.id}">
-    <td><a class="tlink" href="${href}">${esc(t.title)}</a>${aiBadge(t)}</td><td>${esc(t.assignee)||'-'}</td>
+    <td><a class="tlink" href="${href}">${esc(t.title)}</a></td><td>${esc(t.assignee)||'-'}</td>
     <td>${useTag(t)}</td>
     <td>${esc(t.registeredAt)||'-'}</td>
     <td>${esc(t.approver)||'-'}</td>
     <td class="reason">${esc(t.regReason)||'-'}</td>
     <td title="첨부 파일 ${fs.length}개">${fs.length?`${fs.length}개`:'<span class="sub">없음</span>'}</td>
-    <td class="act"><a class="btnlink" href="${href}">상세</a>${admin?(t.useEnded?`<button data-resume="${t.id}">활용 재개</button>`:`<button data-end="${t.id}">활용 종료</button>`)+`<button data-unreg="${t.id}">게시 해제</button>`:''}</td></tr>`}).join('')
+    <td class="act">${admin?(t.useEnded?`<button data-resume="${t.id}">활용 재개</button>`:`<button data-end="${t.id}">활용 종료</button>`)+`<button data-unreg="${t.id}">게시 해제</button>`:''}</td></tr>`}).join('')
     :'<tr><td colspan="8" class="empty">서비스 게시된 과제가 없습니다.</td></tr>';
   ['AI','A','B','C','P'].forEach(limitRows);
 }
 
 /* ---------- 펼치기·접기 ----------
- * 1) 목록 카드(내 AI 과제·①·②·③)는 제목 줄을 누르면 접히고 펴진다. '모두 펼치기 / 모두 접기' 버튼도 있다.
+ * 1) 목록 카드(내 과제·①·②·③)는 제목 줄을 누르면 접히고 펴진다. '모두 펼치기 / 모두 접기' 버튼도 있다.
  * 2) 한 목록이 ROW_LIMIT 건을 넘으면 처음 ROW_LIMIT 건만 보이고 '나머지 n건 더 보기'로 펼친다('전체'로 볼 때 스크롤이 길어지지 않게).
  * 접힘 상태는 이 브라우저에 기억한다(저장할 수 없는 환경이면 기억하지 않을 뿐 동작은 같다). */
 const ROW_LIMIT=10,SEC_KEY='progress-sections',SECS=['secAI','secA','secB','secC','secP'];
@@ -449,7 +501,7 @@ document.addEventListener('click',e=>{
   if(go){e.preventDefault();const sec=$(go.dataset.go);sec.open=true;sec.scrollIntoView({behavior:'smooth',block:'start'})}
 });
 
-// '내 AI 과제' 줄 어디를 눌러도 과제 상세로 이동 (링크·버튼을 직접 누른 경우는 그 동작을 따름)
+// '내 과제' 줄 어디를 눌러도 과제 상세로 이동 (링크·버튼을 직접 누른 경우는 그 동작을 따름)
 document.addEventListener('click',e=>{
   const tr=e.target.closest('tr[data-href]');
   if(tr&&!e.target.closest('a,button,input,select'))location.href=tr.dataset.href;
@@ -494,6 +546,145 @@ $('regForm').addEventListener('submit',e=>{
   const ids=regIds;$('regDlg').close();selected=new Set();
   persist(async()=>{for(const id of ids)await TaskStorage.update(id,{registered:true,approver,regReason})},`${ids.length}건을 서비스 게시했습니다.`);
 });
+// ---------- 신규작성 (세부 진행 현황과 같은 규칙) ----------
+// 사이트관리자는 바로 등록, 일반회원은 '등록 신청' → 사이트관리자 승인 후 등록 (서버: approval.py)
+// 과제책임자는 로그인한 사람으로 채우고, 일반회원은 바꿀 수 없다 (서버도 본인 이름으로 저장)
+let CATEGORIES=['개발','법률','노사','IT'],newSaving=false;   // 서버로 열면 사이트 설정 → 분류 관리의 목록으로 바뀜
+async function loadCategories(){
+  if(TaskStorage.mode==='server'){
+    try{const r=await fetch('api/categories',{cache:'no-store'});if(r.ok)CATEGORIES=(await r.json()).items.map(x=>x.name)}catch(e){}
+  }
+}
+function openNew(){
+  const u=(typeof Auth!=='undefined'&&Auth.user&&!Auth.preview)?Auth.user:null;
+  $('nTitle').value='';$('nPurpose').value='';$('nErr').textContent='';
+  $('nCategory').innerHTML='<option value="">선택</option>'+CATEGORIES.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  $('nOwnerName').value=u?u.name:'';
+  $('nOwnerName').readOnly=!!u&&u.role!=='admin';
+  $('nOwnerDept').value=u?u.dept||'':'';
+  $('nOwnerDept').readOnly=!!u&&u.role!=='admin';   // 소속부서도 과제책임자 이름과 같은 규칙 (서버도 일반회원 본인 부서로 저장)
+  $('nAccess').innerHTML=['공개','비공개'].map((a,i)=>`<label><input type="radio" name="nAccess" value="${a}"${i===0?' checked':''}>${a}</label>`).join('');
+  const needOk=!!u&&u.role!=='admin'&&TaskStorage.mode==='server';
+  $('nSave').textContent=needOk?'등록 신청':'등록';
+  $('nReqHint').hidden=!needOk;
+  $('newDlg').showModal();$('nTitle').focus();
+}
+$('btnNew').onclick=openNew;
+$('nCancel').onclick=()=>{if(!newSaving)$('newDlg').close()};
+$('newDlg').addEventListener('cancel',e=>{if(newSaving)e.preventDefault()});
+$('newForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(newSaving)return;
+  const r=document.querySelector('input[name=nAccess]:checked');
+  const f={title:$('nTitle').value.trim(),purpose:$('nPurpose').value.trim(),category:$('nCategory').value,
+    ownerName:$('nOwnerName').value.trim(),ownerDept:$('nOwnerDept').value.trim(),access:r?r.value:''};
+  const miss=[['title','과제명칭','nTitle'],['purpose','과제설명','nPurpose'],['category','분류','nCategory'],['ownerName','과제책임자 이름','nOwnerName'],['ownerDept','소속부서','nOwnerDept'],['access','공개 여부','']].find(([k])=>!f[k]);
+  if(miss){$('nErr').textContent=`${miss[1]}을(를) 입력하세요.`;if(miss[2])$(miss[2]).focus();return}
+  newSaving=true;$('nSave').disabled=true;$('nErr').textContent='';
+  try{
+    const made=await AIStorage.create(f);
+    newSaving=false;$('newDlg').close();
+    try{aiItems=await AIStorage.list()}catch(err){}
+    if(made&&made.pending){await loadRequests();renderRequests()}
+    await persist(async()=>{},made&&made.pending?`'${f.title}' 과제 등록을 신청했습니다. 사이트관리자가 승인하면 과제로 등록됩니다.`:`'${f.title}' 과제를 등록했습니다.`);
+  }catch(err){$('nErr').textContent='저장하지 못했습니다: '+err.message}
+  finally{newSaving=false;$('nSave').disabled=false}
+});
+
+// ---------- 신규 과제 등록 신청 · 승인 (서버로 열었을 때만, 세부 진행 현황에서 옮겨 옴) ----------
+// 일반회원이 신규작성하면 신청으로 쌓이고, 사이트관리자가 승인해야 과제로 등록된다. (서버: approval.py)
+// 위쪽 isAdmin 은 로그인이 없는 미리보기도 관리자로 보지만, 승인 목록은 실제 로그인한 사이트관리자에게만 보여 준다.
+let requests=[];
+const reqUser=()=>(typeof Auth!=='undefined'&&Auth.user&&!Auth.preview)?Auth.user:null;
+const reqAdmin=()=>{const u=reqUser();return !!u&&u.role==='admin'};
+async function reqApi(method,url,body){
+  const res=await fetch(url,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});
+  if(res.status===204)return null;
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||`요청 실패 (${res.status})`);
+  return data;
+}
+async function loadRequests(){
+  if(TaskStorage.mode!=='server'||!reqUser()){requests=[];return}
+  try{requests=await reqApi('GET','api/project-requests')}catch(e){requests=[]}
+}
+function renderRequests(){
+  const admin=reqAdmin(),list=admin?requests.filter(r=>r.status==='pending'):requests;
+  $('reqCard').hidden=!list.length;
+  if(!list.length)return;
+  $('reqTitle').innerHTML=admin?`승인 대기 중인 신규 과제 <em>${list.length}건</em>`:`내 신규 과제 등록 신청 <em>${list.length}건</em>`;
+  $('reqDesc').textContent=admin?'일반회원이 신청한 신규 과제입니다. 승인하면 과제로 등록되어 신청자의 내 과제와 세부 진행 현황에 나타나고, 반려하면 신청자에게 사유가 보입니다.':'사이트관리자가 승인하면 과제로 등록되어 아래 내 과제에 나타납니다. 반려된 신청은 사유를 확인한 뒤 지우고 다시 신청할 수 있습니다.';
+  $('reqRows').innerHTML=list.map(r=>{const f=r.fields||{},pend=r.status==='pending';
+    return `<tr class="clickrow" data-req-view="${r.id}" title="누르면 신청 내용을 봅니다">
+      <td><a class="tlink" href="#" data-req-view="${r.id}">${esc(f.title)}</a><span class="purpose">${esc(f.purpose)}</span></td>
+      <td>${esc(f.category)}</td>
+      <td>${esc(r.requesterName)}<div class="sub">${esc(r.requesterDept||f.ownerDept||'')}</div></td>
+      <td><span class="tag acc${f.access==='공개'?' pub':''}">${esc(f.access)}</span></td>
+      <td style="white-space:nowrap">${esc(String(r.requestedAt||'').slice(0,10))}</td>
+      <td>${pend?'<span class="tag" style="background:#fa8c16">승인 대기</span>':`<span class="tag" style="background:#ff4d4f">반려</span><div class="sub" style="max-width:220px;white-space:normal">사유: ${esc(r.reason||'')}</div>`}</td>
+      <td class="act">${reqBtns(r)}</td></tr>`}).join('');
+}
+// 승인·반려(사이트관리자) / 신청 취소·지우기(신청자) 버튼 — 목록과 내용 보기 창이 같이 쓴다
+const reqBtns=r=>reqAdmin()?`<button type="button" class="p" data-req-ok="${r.id}">승인</button> <button type="button" class="danger" data-req-no="${r.id}">반려</button>`:`<button type="button" data-req-del="${r.id}">${r.status==='pending'?'신청 취소':'지우기'}</button>`;
+// 신청 내용 보기: 목록에서는 줄여 보이는 과제설명까지 모두 보여 준다
+function openReq(r){
+  const f=r.fields||{},pend=r.status==='pending',day=s=>esc(String(s||'').slice(0,16).replace('T',' '));
+  const rows=[
+    ['과제명칭',esc(f.title)],
+    ['과제설명',esc(f.purpose)],
+    ['분류',esc(f.category)],
+    ['과제책임자',`${esc(f.ownerName)}${f.ownerDept?` <span class="sub">(${esc(f.ownerDept)})</span>`:''}`],
+    ['공개 여부',`<span class="tag acc${f.access==='공개'?' pub':''}">${esc(f.access)}</span>`],
+    ['신청자',`${esc(r.requesterName)}${r.requesterEmpNo?` <span class="sub">${esc(r.requesterEmpNo)}</span>`:''}${r.requesterDept?` <span class="sub">· ${esc(r.requesterDept)}</span>`:''}`],
+    ['신청일시',day(r.requestedAt)],
+    ['신청 상태',pend?'<span class="tag" style="background:#fa8c16">승인 대기</span>':'<span class="tag" style="background:#ff4d4f">반려</span>'],
+  ];
+  if(!pend)rows.push(['반려 사유',esc(r.reason)],['처리',`${day(r.decidedAt)}${r.decidedBy?` · ${esc(r.decidedBy)}`:''}`]);
+  $('rdTitle').textContent='신규 과제 등록 신청';
+  $('rdBody').innerHTML=rows.map(([k,v])=>`<tr><th>${k}</th><td>${v||'<span class="sub">-</span>'}</td></tr>`).join('');
+  $('rdBtns').innerHTML=reqBtns(r)+' <button type="button" data-req-close>닫기</button>';
+  $('reqDlg').showModal();
+}
+// 승인·반려·취소 뒤: 신청 목록과 과제 목록(승인하면 과제가 새로 생김)을 다시 불러온다
+async function afterReq(okText){
+  await loadRequests();renderRequests();
+  try{aiItems=await AIStorage.list()}catch(e){}
+  await persist(async()=>{},okText);
+}
+async function onReqClick(e){
+  if(e.target.closest('[data-req-close]')){$('reqDlg').close();return}
+  const b=e.target.closest('button');
+  if(!b){   // 버튼이 아닌 곳(과제명·줄)을 누르면 내용 보기
+    const v=e.target.closest('[data-req-view]');if(!v)return;
+    e.preventDefault();
+    const rv=requests.find(x=>String(x.id)===v.dataset.reqView);if(rv)openReq(rv);
+    return;
+  }
+  if(b.disabled)return;
+  const id=b.dataset.reqOk||b.dataset.reqNo||b.dataset.reqDel,r=requests.find(x=>String(x.id)===id);if(!r)return;
+  const title=(r.fields||{}).title;
+  const closeDlg=()=>{if($('reqDlg').open)$('reqDlg').close()};   // 창에서 처리했으면 창을 닫고 목록 갱신·안내
+  try{
+    if(b.dataset.reqOk){
+      if(!confirm(`'${title}' 과제 등록을 승인할까요? 승인하면 바로 과제로 등록됩니다.`))return;
+      b.disabled=true;await reqApi('POST',`api/project-requests/${id}/approve`);
+      closeDlg();await afterReq(`'${title}' 과제 등록을 승인했습니다.`);
+    }else if(b.dataset.reqNo){
+      const reason=prompt(`'${title}' 등록 신청을 반려합니다. 신청자에게 보여 줄 사유를 적어 주세요.`);
+      if(reason===null)return;
+      if(!reason.trim()){closeDlg();showError('반려 사유를 입력해야 합니다.');return}
+      b.disabled=true;await reqApi('POST',`api/project-requests/${id}/reject`,{reason:reason.trim()});
+      closeDlg();await afterReq(`'${title}' 등록 신청을 반려했습니다.`);
+    }else{
+      if(!confirm(`'${title}' 등록 신청을 ${r.status==='pending'?'취소할':'목록에서 지울'}까요?`))return;
+      b.disabled=true;await reqApi('DELETE',`api/project-requests/${id}`);
+      closeDlg();await afterReq(r.status==='pending'?'등록 신청을 취소했습니다.':'반려된 신청을 지웠습니다.');
+    }
+  }catch(err){b.disabled=false;closeDlg();showError(err.message)}
+}
+$('reqRows').addEventListener('click',onReqClick);
+$('reqDlg').addEventListener('click',onReqClick);
+
 (async()=>{
   try{tasks=await TaskStorage.init()}catch(e){tasks=[]}
   const server=TaskStorage.mode==='server';
@@ -502,9 +693,11 @@ $('regForm').addEventListener('submit',e=>{
   await loadFiles();
   try{aiItems=await AIStorage.init()}catch(e){aiItems=[]}   // 세부 진행 현황 (내가 과제책임자로 등록한 과제를 보여 주기 위해)
   await loadEmpNos();
+  await loadCategories();
+  await loadRequests();
   loadSecs();
   pickWho();
-  render();
+  render();renderRequests();
   focusRow();
 })();
 </script>

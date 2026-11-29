@@ -179,7 +179,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PRI={high:'높음',mid:'보통',low:'낮음'};
 const taskId=new URLSearchParams(location.search).get('id');
-const aiId=new URLSearchParams(location.search).get('ai');   // '내 AI 과제'에서 넘어오면 AI 과제 id
+const aiId=new URLSearchParams(location.search).get('ai');   // '내 과제'에서 넘어오면 과제 id
 let task=null,ai=null,aiItems=[],files=[],busy=false;
 const sameKey=s=>String(s||'').trim();
 // 개발단계(진행률로 정해짐)와 활용상태는 storage.js 의 TaskState 를 쓴다 (모든 화면 같은 기준)
@@ -236,14 +236,14 @@ function ownerTag(t){
   return `<span class="tag other">${esc(t.assignee||'과제책임자 없음')} 님의 과제${canEdit(t)?'':(isPart(t)?' · 과제참여자(첨부 가능)':' · 조회 전용')}</span>`;
 }
 
-// AI 과제 정보 카드: 세부 진행 현황에 등록된 내용 (목적·분류·단계·책임자·소속부서·공개 여부)
+// 과제 정보 카드: 세부 진행 현황에 등록된 내용 (목적·분류·단계·책임자·소속부서·공개 여부)
 function aiCard(a){
   // 개발단계는 연결된 과제의 진행률로 정한다 (연결된 과제가 없으면 저장된 값)
   const stage=task?TaskState.devOf(task):(a.stage||AI_STAGES[0]);
   const idx=Math.max(0,AI_STAGES.indexOf(stage)),col=AI_COLOR[stage]||'#8c8c8c';
   const day=s=>esc(String(s||'').slice(0,10))||'-';
   return `<div class="card">
-    <h2>AI 과제 정보 <em>세부 진행 현황에 등록된 내용</em><a class="goai" href="overall.html">세부 진행 현황 →</a></h2>
+    <h2>과제 정보 <em>세부 진행 현황에 등록된 내용</em><a class="goai" href="overall.html">세부 진행 현황 →</a></h2>
     <div class="aistage"><span class="tag" style="background:${col}">${esc(stage)}</span><span class="sub">개발단계 ${idx+1}/${AI_STAGES.length} · 진행률에 따라 자동으로 바뀝니다</span>
       <div class="seg" style="--c:${col}" title="${AI_STAGES.map((s,i)=>(i===idx?'● ':'')+s).join(' → ')}">${AI_STAGES.map((s,i)=>`<i class="${i<=idx?'on':''}"></i>`).join('')}</div></div>
     <dl>
@@ -257,7 +257,7 @@ function aiCard(a){
     </dl>
   </div>`;
 }
-// 연결된 진행률 과제가 없는 AI 과제: AI 과제 정보만 보여 준다
+// 연결된 진행률 과제가 없는 과제: 과제 정보만 보여 준다
 function renderAIOnly(){
   const a=ai,col=AI_COLOR[a.stage]||'#8c8c8c';
   const mineAI=!!myName()&&sameKey(a.ownerName)===myName();
@@ -265,11 +265,11 @@ function renderAIOnly(){
   $('body').innerHTML=`
   <div style="display:grid;gap:16px">
     <div class="card">
-      <div class="title"><h2>${esc(a.title)}</h2><span class="tag" style="background:${col}">${esc(a.stage)}</span><span class="tag ai">AI 과제</span>
-        ${myName()?(mineAI?'<span class="tag mine">내 AI 과제</span>':`<span class="tag other">${esc(a.ownerName)} 님의 AI 과제</span>`):''}</div>
+      <div class="title"><h2>${esc(a.title)}</h2><span class="tag" style="background:${col}">${esc(a.stage)}</span><span class="tag ai">과제</span>
+        ${myName()?(mineAI?'<span class="tag mine">내 과제</span>':`<span class="tag other">${esc(a.ownerName)} 님의 과제</span>`):''}</div>
     </div>
     ${aiCard(a)}
-    <div class="card empty" style="text-align:left">이 AI 과제와 연결된 <b>진행률 과제</b>가 없습니다(같은 명칭·같은 과제책임자 기준). 첨부 파일과 변경 이력은 진행률 과제에 쌓이므로 여기에는 표시되지 않습니다.
+    <div class="card empty" style="text-align:left">이 과제와 연결된 <b>진행률 과제</b>가 없습니다(같은 명칭·같은 과제책임자 기준). 첨부 파일과 변경 이력은 진행률 과제에 쌓이므로 여기에는 표시되지 않습니다.
       <a class="tlink" href="progress.html">내 과제 진행률</a>에서 확인하세요.</div>
   </div>`;
 }
@@ -456,14 +456,14 @@ function render(){
   }
 }
 
-// 과제(진행률)와 AI 과제는 '같은 명칭 + 같은 과제책임자(책임자) 이름'으로 연결된다
+// 과제(진행률)와 과제는 '같은 명칭 + 같은 과제책임자(책임자) 이름'으로 연결된다
 async function reload(){
   const tasks=await TaskStorage.list();
   try{aiItems=await AIStorage.list()}catch(e){aiItems=[]}
-  if(aiId){          // AI 과제에서 들어옴: 연결된 진행률 과제가 있으면 그것을 상세로 보여 준다
+  if(aiId){          // 과제에서 들어옴: 연결된 진행률 과제가 있으면 그것을 상세로 보여 준다
     ai=aiItems.find(p=>String(p.id)===String(aiId))||null;
     task=ai?tasks.find(t=>sameKey(t.title)===sameKey(ai.title)&&sameKey(t.assignee)===sameKey(ai.ownerName))||null:null;
-  }else{             // 진행률 과제에서 들어옴: 연결된 AI 과제가 있으면 정보를 함께 보여 준다
+  }else{             // 진행률 과제에서 들어옴: 연결된 과제가 있으면 정보를 함께 보여 준다
     task=tasks.find(t=>String(t.id)===String(taskId))||null;
     ai=task?aiItems.find(p=>sameKey(p.title)===sameKey(task.title)&&sameKey(p.ownerName)===sameKey(task.assignee))||null:null;
   }
@@ -492,9 +492,9 @@ async function doUpload(){
 }
 
 // ---------- 과제 수정·삭제 (사이트관리자 · 이 과제의 과제책임자) ----------
-// AI 과제가 기준이고 서버가 과제 진행을 AI 과제에 맞춰 동기화하므로 이렇게 처리한다.
-//  · 수정: 명칭·목적·분류는 AI 과제에(개발단계는 진행률로 정해지므로 고치지 않는다), 마감일·우선순위·메모는 과제 진행에 저장한다 (과제명은 서버가 진행 기록에도 맞춤).
-//  · 삭제: AI 과제를 지운다 → 서버가 연결된 과제 진행(첨부 파일·이력 포함)도 정리한다. (진행 기록만 지우면 서버가 다시 만들어 버림)
+// 과제가 기준이고 서버가 과제 진행을 과제에 맞춰 동기화하므로 이렇게 처리한다.
+//  · 수정: 명칭·목적·분류는 과제에(개발단계는 진행률로 정해지므로 고치지 않는다), 마감일·우선순위·메모는 과제 진행에 저장한다 (과제명은 서버가 진행 기록에도 맞춤).
+//  · 삭제: 과제를 지운다 → 서버가 연결된 과제 진행(첨부 파일·이력 포함)도 정리한다. (진행 기록만 지우면 서버가 다시 만들어 버림)
 async function loadCategories(cur){
   let cats=['개발','법률','노사','IT'];
   if(TaskStorage.mode==='server'){try{const r=await fetch('api/categories',{cache:'no-store'});if(r.ok)cats=(await r.json()).items.map(x=>x.name)}catch(e){}}
@@ -506,7 +506,7 @@ async function openEdit(){
   const t=task,a=ai;
   if(!t||!canEdit(t))return;
   $('aiFields').hidden=!a;
-  $('editNote').textContent=a?'과제책임자 이름을 바꾸면 내 과제 표시와 수정 권한도 그 사람 기준으로 바뀝니다.':'연결된 AI 과제가 없어 마감일·우선순위·메모만 수정합니다.';
+  $('editNote').textContent=a?'과제책임자 이름을 바꾸면 내 과제 표시와 수정 권한도 그 사람 기준으로 바뀝니다.':'연결된 과제가 없어 마감일·우선순위·메모만 수정합니다.';
   if(a){
     $('eTitle').value=a.title||'';$('ePurpose').value=a.purpose||'';
     const cats=await loadCategories(a.category);
@@ -534,7 +534,7 @@ $('editForm').addEventListener('submit',async e=>{
   }
   $('eSave').disabled=true;
   try{
-    // 서버 없는 화면: 진행 기록이 아직 '이름+책임자'로만 AI 과제와 맞물려 있으면, 이름을 바꾸기 전에 연결(projectId)을 저장해 둔다.
+    // 서버 없는 화면: 진행 기록이 아직 '이름+책임자'로만 과제와 맞물려 있으면, 이름을 바꾸기 전에 연결(projectId)을 저장해 둔다.
     // (안 그러면 이름이 바뀌는 순간 연결이 끊겨 옛 기록이 지워지고 새 기록이 만들어져 첨부·이력이 사라진다)
     if(af&&TaskStorage.mode==='local'&&!t.projectId)await TaskStorage.update(t.id,{projectId:a.id});
     if(af)await AIStorage.update(a.id,af);      // 서버가 과제 진행의 과제명도 따라 바꾼다

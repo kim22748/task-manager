@@ -1,5 +1,5 @@
 /**
- * AI 과제 저장 모듈 (AIStorage)
+ * 과제 저장 모듈 (AIStorage)
  *
  * - 서버(server.py)로 열었으면: /api/ai-projects 로 저장 → data/ai_projects.json 파일에 영구 보관
  * - 파일을 더블클릭해 열었거나 서버가 꺼져 있으면: 브라우저 localStorage 임시 저장 (mode === 'local')
@@ -20,16 +20,16 @@ const AIStorage = (() => {
   // 중복 기준: 명칭 + 과제책임자 (공백·영문 대소문자 무시) — 서버의 dup_key 와 같은 규칙
   const dupKey = f => [f.title, f.ownerName].map(v => String(v || '').replace(/\s+/g, ' ').trim().toLowerCase()).join('\u0000');
   const checkDup = (items, f, skipId) => {
-    if (items.some(x => x.id != skipId && dupKey(x) === dupKey(f))) throw new Error(`이미 같은 명칭·과제책임자의 AI 과제가 있습니다. (${f.title} / ${f.ownerName})`);
+    if (items.some(x => x.id != skipId && dupKey(x) === dupKey(f))) throw new Error(`이미 같은 명칭·과제책임자의 과제가 있습니다. (${f.title} / ${f.ownerName})`);
   };
 
-  // 서버 없는 화면: 과제 진행(storage.js 의 'tasks-v1')을 AI 과제와 1:1 로 맞춘다 — 서버의 sync_tasks_with_projects 와 같은 규칙
+  // 서버 없는 화면: 과제 진행(storage.js 의 'tasks-v1')을 과제와 1:1 로 맞춘다 — 서버의 sync_tasks_with_projects 와 같은 규칙
   const TASK_KEY = 'tasks-v1';
-  // 새 AI 과제의 진행 기록 시작값. 개발단계(stage)는 그 뒤로 진행률을 따라간다 (storage.js 의 TaskState.devOf)
+  // 새 과제의 진행 기록 시작값. 개발단계(stage)는 그 뒤로 진행률을 따라간다 (storage.js 의 TaskState.devOf)
   const STAGE_TO_TASK = { '기획중': ['todo', 0], '개발중': ['doing', 30], '개발완료': ['done', 100] };
   const STAGE_OLD = { '승인요청': '기획중', '승인검토중': '개발중', '활용중': '개발완료', '활용종료': '개발완료' };   // 예전 단계 6종 → 개발단계 3종
   const devOf = t => { const p = Math.min(100, Math.max(0, +t.progress || 0)); return p >= 100 ? '개발완료' : p > 0 ? '개발중' : '기획중'; };
-  // 서버 없는 화면: AI 과제의 개발단계를 연결된 과제 진행의 진행률에 맞춰 돌려준다
+  // 서버 없는 화면: 과제의 개발단계를 연결된 과제 진행의 진행률에 맞춰 돌려준다
   function withStage(items) {
     let tasks = [];
     try { tasks = JSON.parse(localStorage.getItem(TASK_KEY)) || []; } catch (e) {}
@@ -55,13 +55,13 @@ const AIStorage = (() => {
       if (!t) {
         const [s, progress] = STAGE_TO_TASK[STAGE_OLD[p.stage] || p.stage] || ['todo', 0];
         t = { id: nextId++, projectId: p.id, title: p.title, s, date: String(p.createdAt || now).slice(0, 10), assignee: p.ownerName || '',
-              due: '', priority: 'mid', memo: '', progress, history: [{ at: now, text: 'AI 과제와 함께 생성' }] };
+              due: '', priority: 'mid', memo: '', progress, history: [{ at: now, text: '과제와 함께 생성' }] };
       } else if (t.title !== p.title || t.assignee !== p.ownerName) {
         const parts = [];
         if (t.title !== p.title) parts.push(`과제명: ${t.title} → ${p.title}`);
         if (t.assignee !== p.ownerName) parts.push(`과제책임자: ${t.assignee || '없음'} → ${p.ownerName || '없음'}`);
         t.title = p.title; t.assignee = p.ownerName || '';
-        t.history = [...(t.history || []), { at: now, text: parts.join(' / ') + ' (AI 과제 수정에 따라)' }].slice(-100);
+        t.history = [...(t.history || []), { at: now, text: parts.join(' / ') + ' (과제 수정에 따라)' }].slice(-100);
       }
       keep.push(t);
     });
@@ -137,7 +137,7 @@ const AIStorage = (() => {
       if (mode === 'server') return request('PUT', `${API}/${id}`, fields);
       const items = readLocal();
       const it = items.find(x => x.id == id);
-      if (!it) throw new Error('AI 과제를 찾을 수 없습니다.');
+      if (!it) throw new Error('과제를 찾을 수 없습니다.');
       checkDup(items, fields, id);
       Object.assign(it, fields, { updatedAt: nowIso() });
       writeLocal(items); mirrorTasks(items);

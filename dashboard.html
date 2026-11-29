@@ -18,7 +18,7 @@
   .main{flex:1;min-width:0}
   header{height:64px;background:#fff;padding:0 24px;display:flex;align-items:center;box-shadow:0 1px 4px rgba(0,21,41,.08);font-weight:600}
   header small{margin-left:12px;font-weight:400;font-size:13px;color:var(--sub)}
-  /* 사이트관리자에게만: 승인 대기 중인 신규 과제 건수 (누르면 세부 진행 현황의 승인 목록으로) */
+  /* 사이트관리자에게만: 승인 대기 중인 신규 과제 건수 (누르면 내 과제 진행률의 승인 목록으로) */
   header a.pend{margin-left:16px;display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:14px;font-size:13px;font-weight:600;white-space:nowrap;flex-shrink:0;text-decoration:none;background:#fff7e6;border:1px solid #ffd591;color:#d46b08}
   header a.pend b{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:#fa8c16;color:#fff;text-align:center;font-variant-numeric:tabular-nums}
   header a.pend.none{background:#fafafa;border-color:#d9d9d9;color:var(--sub);font-weight:400}
@@ -35,6 +35,11 @@
   .kpi small{display:block;color:var(--sub);font-size:12px;min-height:16px}
   .kpi .mini{height:4px;background:#f0f0f0;border-radius:2px;overflow:hidden;margin-top:4px}
   .kpi .mini i{display:block;height:100%;background:var(--primary)}
+  /* 전체 과제(첫 카드)를 기준으로 두고, 나머지 카드는 한 단계 작게 보여 준다 */
+  a.kpi:not(:first-child){padding:9px 14px;align-self:end}
+  a.kpi:not(:first-child) span{font-size:12px}
+  a.kpi:not(:first-child) b{font-size:22px}
+  a.kpi:not(:first-child) small{font-size:11px;min-height:14px}
 
   .row{display:grid;gap:12px}
   .row3{grid-template-columns:1.15fr 1fr 1fr}
@@ -116,7 +121,7 @@
 <body>
 <aside><h1><a href="index.html" title="처음 화면으로" style="display:inline;padding:0;color:inherit;background:none;text-decoration:none">TaskFlow</a></h1><a class="on" href="dashboard.html">대시보드</a><a class="child" href="overall.html">└ 세부 진행 현황</a><a class="child" href="progress.html">└ 내 과제 진행률</a><a href="board.html">공유 게시판</a><a href="similar.html">유사과제 탐색</a><a class="child" href="semantic-map.html">└ 의미 지도</a></aside>
 <div class="main">
-  <header>대시보드<small id="asof"></small><a id="pendBadge" class="pend" href="overall.html" hidden></a></header>
+  <header>대시보드<small id="asof"></small><a id="pendBadge" class="pend" href="progress.html#reqCard" hidden></a></header>
   <div class="content" id="app"></div>
 </div>
 <script src="demo-data.js"></script>
@@ -262,7 +267,7 @@ async function showPending(){
     const res=await fetch('api/project-requests',{cache:'no-store'});if(!res.ok)return;
     const n=(await res.json()).filter(r=>r.status==='pending').length,el=document.getElementById('pendBadge');
     el.innerHTML=n?`승인 대기 <b>${n}</b>건 →`:'승인 대기 <b>0</b>건';
-    el.title=n?'세부 진행 현황에서 승인·반려하기':'승인을 기다리는 신규 과제 등록 신청이 없습니다';
+    el.title=n?'내 과제 진행률에서 승인·반려하기':'승인을 기다리는 신규 과제 등록 신청이 없습니다';
     el.classList.toggle('none',!n);el.hidden=false;
   }catch(e){}
 }

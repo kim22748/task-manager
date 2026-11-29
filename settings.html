@@ -53,18 +53,18 @@
   </section>
   <section id="tab-category" hidden>
   <div class="card" style="max-width:720px">
-    <h3 style="margin-top:0">분류 관리 <small style="font-weight:400;color:var(--sub)">AI 과제의 '분류' 목록을 추가·이름 변경·삭제합니다</small></h3>
+    <h3 style="margin-top:0">분류 관리 <small style="font-weight:400;color:var(--sub)">과제의 '분류' 목록을 추가·이름 변경·삭제합니다</small></h3>
     <div class="catsum" id="catSum"></div>
     <div class="tablewrap"><table class="cattbl" style="min-width:0"><thead><tr><th>분류</th><th style="width:100px">과제 수</th><th style="width:200px"></th></tr></thead><tbody id="catRows"></tbody></table></div>
     <form class="catadd" id="catForm" novalidate><input id="catNew" maxlength="20" placeholder="새 분류 이름 (20자 이하)"><button class="p" type="submit">분류 추가</button></form>
-    <div class="hint" style="margin-top:10px">· 이름을 바꾸면 그 분류로 등록된 AI 과제의 분류도 모두 새 이름으로 바뀝니다.<br>
-      · 그 분류의 AI 과제가 한 건이라도 있으면 삭제할 수 없습니다. 과제의 분류를 먼저 바꾸세요.<br>
+    <div class="hint" style="margin-top:10px">· 이름을 바꾸면 그 분류로 등록된 과제의 분류도 모두 새 이름으로 바뀝니다.<br>
+      · 그 분류의 과제가 한 건이라도 있으면 삭제할 수 없습니다. 과제의 분류를 먼저 바꾸세요.<br>
       · 쉼표(,)·따옴표·&lt;&gt; 는 쓸 수 없습니다(엑셀 드롭다운 목록에 쓰이므로). 바꾼 내용은 '작업 기록'에 남습니다.</div>
   </div>
   </section>
   <section id="tab-log" hidden>
   <div class="card">
-    <h3 style="margin-top:0">작업 기록 <small style="font-weight:400;color:var(--sub)">AI 과제 삭제(1건·선택 삭제)·엑셀 올리기·분류 변경을 누가 언제 했는지 남깁니다 (최근 500건)</small></h3>
+    <h3 style="margin-top:0">작업 기록 <small style="font-weight:400;color:var(--sub)">과제 삭제(1건·선택 삭제)·엑셀 올리기·분류 변경을 누가 언제 했는지 남깁니다 (최근 500건)</small></h3>
     <div class="toolbar">
       <select id="lAction"><option value="">전체 작업</option></select>
       <input id="lQ" type="search" placeholder="처리자·과제명·파일명·내용 검색" style="min-width:220px">
@@ -148,7 +148,7 @@ function showTab(){
 // ---------- 분류 관리 ----------
 let cats=null,catEdit=null;
 async function loadCats(){
-  if(Auth.preview){   // 서버 없음: 더미 AI 과제로 개수만 보여 줌
+  if(Auth.preview){   // 서버 없음: 더미 과제로 개수만 보여 줌
     let items=[];try{items=(await DemoData.load()).aiProjects}catch(e){}
     const names=['개발','법률','노사','IT'];items.forEach(t=>{if(!names.includes(t.category))names.push(t.category)});
     cats={items:names.map(n=>({name:n,count:items.filter(t=>t.category===n).length})),total:items.length,unknown:[]};renderCats();return;
@@ -157,11 +157,11 @@ async function loadCats(){
 }
 function renderCats(){
   const c=cats,e=Auth.esc;
-  catSum.innerHTML=`<div><span>전체 AI 과제</span><b>${c.total}</b></div>`+c.items.map(x=>`<div><span>${e(x.name)}</span><b>${x.count}</b></div>`).join('')
+  catSum.innerHTML=`<div><span>전체 과제</span><b>${c.total}</b></div>`+c.items.map(x=>`<div><span>${e(x.name)}</span><b>${x.count}</b></div>`).join('')
     +(c.unknown||[]).map(x=>`<div title="목록에 없는 분류로 저장된 과제"><span>${e(x.name)} (목록에 없음)</span><b>${x.count}</b></div>`).join('');
   catRows.innerHTML=c.items.map((x,i)=>catEdit===i
     ?`<tr><td><input id="catRen" maxlength="20" value="${e(x.name)}"></td><td>${x.count}</td><td class="act"><button class="p" data-csave="${i}">저장</button><button data-ccancel="1">취소</button></td></tr>`
-    :`<tr><td>${e(x.name)}</td><td>${x.count}</td><td class="act"><button data-cren="${i}">이름 변경</button><button class="danger" data-cdel="${i}"${x.count?` disabled title="이 분류의 AI 과제가 ${x.count}건 있어 삭제할 수 없습니다"`:''}>삭제</button></td></tr>`).join('');
+    :`<tr><td>${e(x.name)}</td><td>${x.count}</td><td class="act"><button data-cren="${i}">이름 변경</button><button class="danger" data-cdel="${i}"${x.count?` disabled title="이 분류의 과제가 ${x.count}건 있어 삭제할 수 없습니다"`:''}>삭제</button></td></tr>`).join('');
   if(catEdit!==null){const r=document.getElementById('catRen');r.focus();r.select()}
 }
 async function catAct(fn,okText){
@@ -179,8 +179,8 @@ catRows.onclick=e=>{
     if(!to){msg(err,'분류 이름을 입력하세요.');return}
     if(to===from){catEdit=null;renderCats();return}
     const n=cats.items[+d.csave].count;
-    if(n&&!confirm(`'${from}' → '${to}'\n이 분류의 AI 과제 ${n}건도 모두 '${to}'(으)로 바뀝니다. 바꿀까요?`))return;
-    catAct(()=>Auth.api('PUT','api/categories',{from,to}),r=>`'${from}' 분류 이름을 '${to}'(으)로 바꿨습니다. (AI 과제 ${r.renamed}건 함께 변경)`)}
+    if(n&&!confirm(`'${from}' → '${to}'\n이 분류의 과제 ${n}건도 모두 '${to}'(으)로 바뀝니다. 바꿀까요?`))return;
+    catAct(()=>Auth.api('PUT','api/categories',{from,to}),r=>`'${from}' 분류 이름을 '${to}'(으)로 바꿨습니다. (과제 ${r.renamed}건 함께 변경)`)}
   if(d.cdel!==undefined){const name=cats.items[+d.cdel].name;
     if(confirm(`'${name}' 분류를 삭제할까요?`))catAct(()=>Auth.api('DELETE','api/categories?name='+encodeURIComponent(name)),`'${name}' 분류를 삭제했습니다.`)}
 };
@@ -190,7 +190,7 @@ window.addEventListener('hashchange',showTab);
 // ---------- 작업 기록 ----------
 const fmtAt=s=>String(s||'').replace('T',' ').slice(0,19);
 async function loadLog(){
-  if(Auth.preview){logData={actions:{ai_delete:'AI 과제 삭제',ai_bulk_delete:'AI 과제 선택 삭제',ai_import:'AI 과제 엑셀 올리기',category_add:'분류 추가',category_rename:'분류 이름 변경',category_delete:'분류 삭제'},items:[]};renderLog();return}
+  if(Auth.preview){logData={actions:{ai_delete:'과제 삭제',ai_bulk_delete:'과제 선택 삭제',ai_import:'과제 엑셀 올리기',category_add:'분류 추가',category_rename:'분류 이름 변경',category_delete:'분류 삭제'},items:[]};renderLog();return}
   try{logData=await Auth.api('GET','api/work-log');renderLog()}catch(ex){msg(err,'작업 기록을 불러오지 못했습니다: '+ex.message)}
 }
 function renderLog(){

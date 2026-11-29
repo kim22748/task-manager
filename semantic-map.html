@@ -104,7 +104,7 @@
 <div class="main">
   <header>의미 지도<small id="mode"></small></header>
   <div class="content">
-    <div class="notice warn" id="warn" hidden>지금은 <b>이 브라우저에만 임시 저장</b>된 AI 과제로 지도를 그립니다. 서버에 저장된 AI 과제를 보려면 <code>python3 server.py</code>를 실행한 뒤 <code>http://localhost:8885</code>으로 접속하세요.</div>
+    <div class="notice warn" id="warn" hidden>지금은 <b>이 브라우저에만 임시 저장</b>된 과제로 지도를 그립니다. 서버에 저장된 과제를 보려면 <code>python3 server.py</code>를 실행한 뒤 <code>http://localhost:8885</code>으로 접속하세요.</div>
     <div class="notice info">이 지도는 <a href="similar.html">유사과제 탐색</a>에서 만든 결과(AI가 묶은 그룹 또는 키워드로 묶은 그룹, 확정한 그룹 포함)를 그림으로 보여 줍니다. 그룹을 AI로 새로 묶거나 조정·확정하려면 <a href="similar.html">유사과제 탐색</a>에서 하세요. 이 페이지는 AI를 호출하지 않습니다.</div>
 
     <div class="stats" id="stats"></div>
@@ -133,7 +133,7 @@
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// 비교 대상은 '세부 진행 현황'(AIStorage)의 AI 과제. 화면에서 쓰기 쉽게 title(명칭)·memo(목적)로 맞춰 둔다.
+// 비교 대상은 '세부 진행 현황'(AIStorage)의 과제. 화면에서 쓰기 쉽게 title(명칭)·memo(목적)로 맞춰 둔다.
 const norm=p=>({id:p.id,title:p.title||'',memo:p.purpose||'',category:p.category||'',stage:p.stage||'',owner:p.ownerName||'',dept:p.ownerDept||''});
 const SKEY='similar-settings-v4',CKEY='similar-confirmed-v2';
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
@@ -425,13 +425,13 @@ function renderMap(){
   MAP.L=buildMapLayout();
   const L=MAP.L,haveAI=R.haveAI,N=L?L.nodes.length:0;
   N_LABEL_MAX=N>22?9:N>14?12:16;
-  MAP.msg=R.pending?'AI 결과를 기다리고 있습니다. 위의 「AI로 유사과제 묶기」를 누르면 지도가 그려집니다.':R.docs.length<2?'AI 과제가 2건 이상이어야 지도를 그릴 수 있습니다.':'묶인 그룹이 없습니다.';
+  MAP.msg=R.pending?'AI 결과를 기다리고 있습니다. 위의 「AI로 유사과제 묶기」를 누르면 지도가 그려집니다.':R.docs.length<2?'과제가 2건 이상이어야 지도를 그릴 수 있습니다.':'묶인 그룹이 없습니다.';
   if(MAP.focusKey&&!(L&&L.nodes.some(n=>n.g.key===MAP.focusKey)))setFocus(null);
   const aiE=L?L.E.filter(e=>e.ai).length:0,kwE=L?L.E.length-aiE:0;
   $('mapInfo').textContent=N?`그룹 ${N}개 · 연결 ${L.E.length}개 · 단독 ${L.sing.length}건`:'';
   MAP.pend=R.pending&&R.docs.length>=2;
   $('mapDesc').textContent=haveAI
-    ?'AI(LLM)가 각 AI 과제가 무엇인지 읽고 묶은 그룹을 빛나는 구로 그렸습니다. 구 사이의 선은 AI가 "업무·대상·목적이 이어진다"고 판단한 관계이고, 가까이 놓인 그룹일수록 의미가 가깝습니다. 단어 일치는 쓰지 않습니다.'
+    ?'AI(LLM)가 각 과제가 무엇인지 읽고 묶은 그룹을 빛나는 구로 그렸습니다. 구 사이의 선은 AI가 "업무·대상·목적이 이어진다"고 판단한 관계이고, 가까이 놓인 그룹일수록 의미가 가깝습니다. 단어 일치는 쓰지 않습니다.'
     :R.pending?'AI 결과를 기다리고 있습니다. 위의 「AI로 유사과제 묶기」를 누르면 AI가 의미로 판단한 그룹과 관계로 지도가 그려집니다.'
     :'지금은 키워드 방식 결과로 그린 참고용 지도입니다. 점선은 그룹 사이 단어가 겹치는 정도로 만든 관계라, 뜻이 가까워도 단어가 다르면 멀리 놓일 수 있습니다. 의미 기준 지도는 AI 결과가 있을 때 그려집니다.';
   $('mapBadge').innerHTML=N?`<span>${haveAI?'AI 의미 관계':'키워드(단어) 관계'}</span><span>${MAP.mode==='3d'?'3D':'2D'}</span>${aiE?`<span>AI 관계선 ${aiE}</span>`:''}${kwE?`<span>단어 관계선 ${kwE}</span>`:''}`:'';

@@ -94,15 +94,15 @@
 <div class="main">
   <header>유사과제 탐색<small id="mode"></small></header>
   <div class="content">
-    <div class="notice warn" id="warn" hidden>지금은 <b>이 브라우저에만 임시 저장</b>된 AI 과제를 비교합니다. 서버에 저장된 AI 과제를 보려면 <code>python3 server.py</code>를 실행한 뒤 <code>http://localhost:8885</code>으로 접속하세요.</div>
+    <div class="notice warn" id="warn" hidden>지금은 <b>이 브라우저에만 임시 저장</b>된 과제를 비교합니다. 서버에 저장된 과제를 보려면 <code>python3 server.py</code>를 실행한 뒤 <code>http://localhost:8885</code>으로 접속하세요.</div>
     <div class="notice err" id="err" hidden></div>
     <div class="notice ok" id="okmsg" hidden></div>
-    <div class="notice info"><b>세부 진행 현황</b>에 등록된 AI 과제를 불러와 비교합니다. 기본은 <b>AI(LLM) 비교</b>로, LLM이 <b>AI 과제의 명칭과 목적을 함께 읽고 뜻이 비슷한 과제</b>를 묶은 뒤 그룹명과 묶은 이유를 씁니다. AI를 쓸 수 없을 때(서버 없이 열었거나 AI 연결이 설정되지 않았을 때)는 단어가 겹치는 정도를 계산하는 <b>키워드 방식</b>으로 대신 보여 줍니다. <span class="sub">(기획서 본문은 아직 저장된 데이터가 없어 비교에 쓰지 않습니다.)</span></div>
+    <div class="notice info"><b>세부 진행 현황</b>에 등록된 과제를 불러와 비교합니다. 기본은 <b>AI(LLM) 비교</b>로, LLM이 <b>과제의 명칭과 목적을 함께 읽고 뜻이 비슷한 과제</b>를 묶은 뒤 그룹명과 묶은 이유를 씁니다. AI를 쓸 수 없을 때(서버 없이 열었거나 AI 연결이 설정되지 않았을 때)는 단어가 겹치는 정도를 계산하는 <b>키워드 방식</b>으로 대신 보여 줍니다. <span class="sub">(기획서 본문은 아직 저장된 데이터가 없어 비교에 쓰지 않습니다.)</span></div>
 
     <div class="card" id="aiCard">
       <h2>AI로 유사과제 찾기 <span class="chip auto" id="aiState">확인 중…</span></h2>
-      <p class="desc">LLM이 AI 과제의 명칭(과 목적)을 읽고 비슷한 과제끼리 묶은 뒤 그룹명과 묶은 이유를 씁니다. 결과는 아래 그룹 목록에 나오고, 그룹 조정·확정은 사이트관리자가 합니다. AI 결과는 <b>이 브라우저에만 저장</b>되며 다른 사람과 공유되지 않습니다.</p>
-      <div class="notice warn" id="aiNotice" style="margin-bottom:12px">비교할 AI 과제의 <b>명칭(목적을 체크하면 목적도)이 외부 AI 서비스<span id="aiProv"></span>로 전송</b>됩니다. 지금은 더미데이터 탐색용으로 허용되어 있습니다. 실제 업무 자료는 보안 반출 승인 후에만 사용하세요.</div>
+      <p class="desc">LLM이 과제의 명칭(과 목적)을 읽고 비슷한 과제끼리 묶은 뒤 그룹명과 묶은 이유를 씁니다. 결과는 아래 그룹 목록에 나오고, 그룹 조정·확정은 사이트관리자가 합니다. AI 결과는 <b>이 브라우저에만 저장</b>되며 다른 사람과 공유되지 않습니다.</p>
+      <div class="notice warn" id="aiNotice" style="margin-bottom:12px">비교할 과제의 <b>명칭(목적을 체크하면 목적도)이 외부 AI 서비스<span id="aiProv"></span>로 전송</b>됩니다. 지금은 더미데이터 탐색용으로 허용되어 있습니다. 실제 업무 자료는 보안 반출 승인 후에만 사용하세요.</div>
       <div class="opts">
         <button class="p" id="aiRun" disabled><svg class="aiicon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg><span id="aiRunLabel">AI로 유사과제 묶기</span></button>
         <button id="aiKw" hidden>키워드 방식으로 보기 (참고용)</button>
@@ -114,7 +114,7 @@
 
     <div class="card">
       <h2>비교 설정</h2>
-      <p class="desc">비교 대상은 '세부 진행 현황'의 모든 AI 과제입니다. '목적' 체크는 AI·키워드 방식 모두에 적용됩니다(목적을 끄면 AI에도 목적을 보내지 않습니다). '명칭' 체크와 '유사도 기준'은 키워드 방식에서만 쓰입니다(AI에는 명칭을 항상 보냅니다). 확정한 그룹은 설정과 상관없이 유지됩니다.</p>
+      <p class="desc">비교 대상은 '세부 진행 현황'의 모든 과제입니다. '목적' 체크는 AI·키워드 방식 모두에 적용됩니다(목적을 끄면 AI에도 목적을 보내지 않습니다). '명칭' 체크와 '유사도 기준'은 키워드 방식에서만 쓰입니다(AI에는 명칭을 항상 보냅니다). 확정한 그룹은 설정과 상관없이 유지됩니다.</p>
       <div class="opts">
         <div class="opt"><b>비교 항목</b>
           <div style="display:flex;gap:16px"><label><input type="checkbox" id="fTitle" checked>명칭</label><label><input type="checkbox" id="fMemo" checked>목적</label></div></div>
@@ -148,7 +148,7 @@
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// 비교 대상은 '세부 진행 현황'(AIStorage)의 AI 과제. 화면에서 쓰기 쉽게 title(명칭)·memo(목적)로 맞춰 둔다.
+// 비교 대상은 '세부 진행 현황'(AIStorage)의 과제. 화면에서 쓰기 쉽게 title(명칭)·memo(목적)로 맞춰 둔다.
 const norm=p=>({id:p.id,title:p.title||'',memo:p.purpose||'',category:p.category||'',stage:p.stage||'',owner:p.ownerName||'',dept:p.ownerDept||''});
 const SKEY='similar-settings-v4',CKEY='similar-confirmed-v2';
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
@@ -295,7 +295,7 @@ function groupCard(g,n){
         ${adj?`<button class="sm" data-edit="${esc(g.key)}">조정</button>
         ${g.confirmed?`<button class="sm" data-unconf="${g.gid}">확정 해제</button>`:`<button class="g sm" data-conf="${esc(g.key)}">확정</button>`}`:''}</span></div>
     ${isEdit?editBox(g):''}
-    <div class="tablewrap"><table><thead><tr><th>소속 AI 과제 (명칭·목적)</th><th>분류</th><th>과제책임자</th><th>개발단계</th><th>${g.ai||g.reason?'키워드 유사도 (참고)':'그룹 내 유사도'}</th></tr></thead>
+    <div class="tablewrap"><table><thead><tr><th>소속 과제 (명칭·목적)</th><th>분류</th><th>과제책임자</th><th>개발단계</th><th>${g.ai||g.reason?'키워드 유사도 (참고)':'그룹 내 유사도'}</th></tr></thead>
       <tbody>${g.idx.map(i=>memberRow(g,i)).join('')}</tbody></table></div>
     ${why}
     ${open.has(g.key)?detail(g):''}</div>`;
@@ -312,18 +312,18 @@ function render(){
     `<div class="card stat"><span>확정한 그룹</span><b style="color:var(--done)">${conf.length}</b></div>`;
   $('cntG').textContent=pend&&!conf.length?'':groups.length+'개';$('cntS').textContent=pend?'':singles.length+'건';
   let empty='';
-  if(!docs.length)empty='<div class="empty">비교할 AI 과제가 없습니다. 에서 AI 과제를 먼저 등록하세요.</div>';
-  else if(docs.length<2)empty='<div class="empty">AI 과제가 2건 이상이어야 서로 비교할 수 있습니다. 에서 더 등록하세요.</div>';
+  if(!docs.length)empty='<div class="empty">비교할 과제가 없습니다. 에서 과제를 먼저 등록하세요.</div>';
+  else if(docs.length<2)empty='<div class="empty">과제가 2건 이상이어야 서로 비교할 수 있습니다. 에서 더 등록하세요.</div>';
   else if(!groups.length)empty=R.haveAI?'<div class="empty">AI가 비슷한 과제를 찾지 못했습니다.</div>':'<div class="empty">기준 이상으로 비슷한 과제가 없습니다. 유사도 기준을 낮춰 보세요.</div>';
   // 그룹 바로가기(번호 배지) + 그룹 카드: 번호와 색은 화면에 나오는 순서대로 붙인다
   let html=groups.length?`<div class="gnav"><span class="sub">그룹 바로가기</span>${groups.map((g,n)=>`<a href="#grp-${n+1}" style="--gc:${groupColor(n)}" title="${n+1}. ${esc(g.name)} (과제 ${g.idx.length}건)"><span class="gno">${n+1}</span></a>`).join('')}</div>`+groups.map(groupCard).join(''):'';
-  if(pend)html+=llm===null?'<div class="empty">AI 연결 상태를 확인하는 중입니다…</div>':'<div class="empty">아직 AI가 묶은 결과가 없습니다. 위의 <b>AI로 유사과제 묶기</b>를 누르면 LLM이 AI 과제의 명칭과 목적을 읽고 비슷한 과제를 묶습니다.</div>';
+  if(pend)html+=llm===null?'<div class="empty">AI 연결 상태를 확인하는 중입니다…</div>':'<div class="empty">아직 AI가 묶은 결과가 없습니다. 위의 <b>AI로 유사과제 묶기</b>를 누르면 LLM이 과제의 명칭과 목적을 읽고 비슷한 과제를 묶습니다.</div>';
   else if(!groups.length)html=empty;
   $('groups').innerHTML=html;
   $('singles').innerHTML=pend?'<div class="empty">AI 결과가 나오면 표시됩니다.</div>':singles.length?`<div class="singles">${singles.map(i=>{const d=docs[i];return `<div class="single">${esc(d.t.title)}${d.tok.length?'':' <span class="sub">(비교할 글자 없음)</span>'}</div>`}).join('')}</div>`:'<div class="empty">모든 과제가 그룹에 속해 있습니다.</div>';
   $('calcAt').textContent=calcAt?'계산 시각 '+calcAt:'';
   const adj=canAdjust()?" '조정'으로 그룹명을 고치거나 과제를 넣고 빼서 '확정'할 수 있습니다.":' 그룹 조정·확정은 사이트관리자만 할 수 있습니다.';
-  $('groups').previousElementSibling.textContent=R.haveAI?'AI(LLM)가 AI 과제의 명칭·목적을 읽고 묶은 결과입니다.'+adj
+  $('groups').previousElementSibling.textContent=R.haveAI?'AI(LLM)가 과제의 명칭·목적을 읽고 묶은 결과입니다.'+adj
     :R.pending?'AI 결과를 기다리고 있습니다. 확정한 그룹은 그대로 표시됩니다.'
     :R.fallback?'AI를 쓸 수 없어(서버 없이 열었거나 API 키가 없음) 키워드 방식으로 대신 보여 주는 참고용 결과입니다.'+adj
     :'키워드 방식(단어 겹침)으로 묶은 결과입니다.'+adj;
@@ -357,13 +357,13 @@ function renderAI(){
   else if(llm.configured){st='연결됨 · '+llm.label+' · '+llm.model;cls='conf'}
   else{st='AI 연결 필요';info=llm.canConfigure?'사이트 설정에서 AI 서비스를 연결하면 사용할 수 있습니다.':'사이트관리자가 AI 서비스를 연결하면 사용할 수 있습니다.'}
   if(ok&&!aiRes&&S.method==='ai')info='버튼을 누르면 LLM이 과제를 읽고 비슷한 과제끼리 묶습니다.';
-  if(ok&&aiRes){info='AI 결과: '+aiRes.at+' · 모델 '+(aiRes.model||'');if(aiRes.sig!==curSig())info+=' · AI 과제나 목적 체크가 바뀌었습니다. 다시 묶는 것을 권합니다.'}
+  if(ok&&aiRes){info='AI 결과: '+aiRes.at+' · 모델 '+(aiRes.model||'');if(aiRes.sig!==curSig())info+=' · 과제나 목적 체크가 바뀌었습니다. 다시 묶는 것을 권합니다.'}
   $('aiState').textContent=st;$('aiState').className='chip '+cls;$('aiInfo').textContent=info;
   $('aiRun').disabled=aiBusy||!ok;$('aiRunLabel').textContent=aiBusy?'AI가 묶는 중… (최대 2~3분)':'AI로 유사과제 묶기';
   $('aiKw').hidden=S.method!=='ai';$('aiShow').hidden=S.method!=='keyword';
   ['fTitle','thr','recalc'].forEach(id=>$(id).disabled=!!(R&&R.haveAI));   // 목적 체크는 AI에도 쓰이므로 막지 않음
   if(!window.__aiNoticeOrig)window.__aiNoticeOrig=$('aiNotice').innerHTML;
-  $('aiNotice').innerHTML=llm&&llm.demo?'<b>로컬 시연 모드</b>입니다. API를 부르지 않고, Claude가 AI 과제의 명칭과 목적을 직접 읽어 <b>프로젝트가 무슨 일을 하는지(맥락)</b>를 기준으로 묶어 저장해 둔 결과를 불러옵니다. 단어가 같은지는 쓰지 않으며, 외부로 전송되지 않습니다.':window.__aiNoticeOrig;
+  $('aiNotice').innerHTML=llm&&llm.demo?'<b>로컬 시연 모드</b>입니다. API를 부르지 않고, Claude가 과제의 명칭과 목적을 직접 읽어 <b>프로젝트가 무슨 일을 하는지(맥락)</b>를 기준으로 묶어 저장해 둔 결과를 불러옵니다. 단어가 같은지는 쓰지 않으며, 외부로 전송되지 않습니다.':window.__aiNoticeOrig;
   if($('aiProv'))$('aiProv').textContent=llm&&llm.configured?' ('+llm.label+')':'';   // 시연 모드에서는 이 요소가 없다
   const admin=typeof Auth!=='undefined'&&Auth.user&&Auth.user.role==='admin';
   $('aiCfgNote').innerHTML=!server?'':admin?'AI 서비스 연결(Anthropic / OpenAI 호환 주소·API 키)은 <a href="settings.html">사이트 설정</a>에서 합니다.':'AI 서비스 연결은 사이트관리자가 사이트 설정에서 합니다.';
@@ -372,7 +372,7 @@ async function runAI(){
   if(aiBusy)return;
   if(!R||R.docs.length<2){showErr('비교할 과제가 2건 이상이어야 합니다.');return}
   if(!aiAck&&!(llm&&llm.demo)){   // 로컬 시연 모드는 외부로 보내지 않으므로 확인창을 띄우지 않는다
-    if(!confirm('비교할 AI 과제의 명칭'+(S.memo?'·목적':'')+'을 외부 AI 서비스('+((llm&&llm.label)||'')+')로 보냅니다.\n지금은 더미데이터 탐색용입니다. 실제 업무 자료는 보안 반출 승인 후에만 쓰세요. 계속할까요?'))return;
+    if(!confirm('비교할 과제의 명칭'+(S.memo?'·목적':'')+'을 외부 AI 서비스('+((llm&&llm.label)||'')+')로 보냅니다.\n지금은 더미데이터 탐색용입니다. 실제 업무 자료는 보안 반출 승인 후에만 쓰세요. 계속할까요?'))return;
     aiAck=true;
   }
   const items=R.docs.map(d=>({id:d.id,title:d.t.title,memo:aiMemo(d.t)})),sig=curSig();

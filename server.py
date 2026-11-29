@@ -456,7 +456,7 @@ def dup_key(fields):
 def check_duplicate(items, fields, skip_id=None):
     key = dup_key(fields)
     if any(it.get("id") != skip_id and dup_key(it) == key for it in items):
-        raise ValidationError(f"이미 같은 명칭·과제책임자의 AI 과제가 있습니다. ({fields.get('title')} / {fields.get('ownerName')})", HTTPStatus.CONFLICT)
+        raise ValidationError(f"이미 같은 명칭·과제책임자의 과제가 있습니다. ({fields.get('title')} / {fields.get('ownerName')})", HTTPStatus.CONFLICT)
 
 def clean_title(value):
     if not isinstance(value, str) or not value.strip():
@@ -703,7 +703,7 @@ class CategoryStore:
                 raise ValidationError("삭제할 분류를 찾을 수 없습니다.", HTTPStatus.NOT_FOUND)
             used = sum(1 for it in ai_store.list() if it.get("category") == name)
             if used:
-                raise ValidationError(f"'{name}' 분류의 AI 과제가 {used}건 있어 삭제할 수 없습니다. 과제의 분류를 먼저 바꾸세요.", HTTPStatus.CONFLICT)
+                raise ValidationError(f"'{name}' 분류의 과제가 {used}건 있어 삭제할 수 없습니다. 과제의 분류를 먼저 바꾸세요.", HTTPStatus.CONFLICT)
             if len(names) <= 1:
                 raise ValidationError("분류는 하나 이상 있어야 합니다.")
             names.remove(name)
@@ -771,7 +771,7 @@ def sync_tasks_with_projects():
                 t = {"id": store._new_id(tasks + keep), "projectId": pr["id"], "title": pr["title"], "s": s,
                      "date": str(pr.get("createdAt") or date.today().isoformat())[:10],
                      "assignee": pr.get("ownerName", ""), "due": "", "priority": "mid", "memo": "",
-                     "progress": prog, "history": [stamp("AI 과제와 함께 생성")]}
+                     "progress": prog, "history": [stamp("과제와 함께 생성")]}
                 created += 1
             else:
                 change = {}
@@ -782,7 +782,7 @@ def sync_tasks_with_projects():
                 if change:
                     text = describe_changes(t, change)
                     t.update(change)
-                    t["history"] = ((t.get("history") or []) + [stamp(text + " (AI 과제 수정에 따라)")])[-MAX_HISTORY:]
+                    t["history"] = ((t.get("history") or []) + [stamp(text + " (과제 수정에 따라)")])[-MAX_HISTORY:]
                     updated += 1
             # 예전 단계 6종에 들어 있던 '게시 검토 중 / 활용 종료' 정보를 활용상태 쪽으로 옮긴다 (키가 없을 때 한 번만)
             p100, reg = t.get("progress", 0) == 100, bool(t.get("registered"))
@@ -810,7 +810,7 @@ def sync_tasks_with_projects():
             shutil.rmtree(FILES_DIR / str(t["id"]), ignore_errors=True)
     if orphans:
         work_log.record(SYSTEM_USER, "task_cleanup", [{"id": t["id"], "title": t.get("title", ""), "ownerName": t.get("assignee", "")} for t in orphans],
-                        detail=f"AI 과제와 연결되지 않거나 겹친 과제 진행 기록 {len(orphans)}건 정리")
+                        detail=f"과제와 연결되지 않거나 겹친 과제 진행 기록 {len(orphans)}건 정리")
     return {"created": created, "removed": len(removed), "updated": updated}
 
 
@@ -1013,19 +1013,19 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
         widths = [c[3] for c in AI_COLUMNS] + [20] * len(extra_headers)
         idx = {k: i for i, (k, *_r) in enumerate(AI_COLUMNS)}
         choices = {idx["category"]: cat_store.list(), idx["stage"]: AI_STAGES, idx["access"]: AI_ACCESS}
-        return xlsx_util.write_xlsx(heads, rows, sheet="AI 과제", widths=widths, choices=choices)
+        return xlsx_util.write_xlsx(heads, rows, sheet="과제", widths=widths, choices=choices)
 
     def _ai_export(self):
         self._require(admin=True)
         fmt = lambda v: str(v or "").replace("T", " ")[:19]
         items = sorted(ai_store.list(), key=lambda t: str(t.get("updatedAt", "")), reverse=True)
         rows = [[t.get(k, "") for k, *_r in AI_COLUMNS] + [fmt(t.get("createdAt")), fmt(t.get("updatedAt"))] for t in items]
-        self._send_xlsx(self._ai_xlsx(rows, ("등록일시", "수정일시")), f"AI과제목록_{date.today().strftime('%Y%m%d')}.xlsx")
+        self._send_xlsx(self._ai_xlsx(rows, ("등록일시", "수정일시")), f"과제목록_{date.today().strftime('%Y%m%d')}.xlsx")
 
     def _ai_template(self):
         self._require(admin=True)
         sample = [["(예시) 회의록 요약 도우미", "회의 녹취를 요약해 결정 사항을 정리한다. 이 줄은 지우고 쓰세요.", cat_store.list()[0], "기획중", "홍길동", "데이터운영팀", "소속부서"]]
-        self._send_xlsx(self._ai_xlsx(sample), "AI과제_올리기_양식.xlsx")
+        self._send_xlsx(self._ai_xlsx(sample), "과제_올리기_양식.xlsx")
 
     def _ai_import(self):
         self._require_admin_write()
@@ -1073,14 +1073,14 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
                 continue
             key = dup_key(fields)
             if key in existing:
-                errors.append({"row": n, "error": "이미 등록된 AI 과제와 명칭·과제책임자가 같습니다 (중복)."})
+                errors.append({"row": n, "error": "이미 등록된 과제와 명칭·과제책임자가 같습니다 (중복)."})
             elif key in seen:
                 errors.append({"row": n, "error": f"{seen[key]}행과 명칭·과제책임자가 같습니다 (중복)."})
             else:
                 seen[key] = n
                 ok_rows.append({"row": n, **fields})
         if not ok_rows and not errors:
-            raise ValidationError("등록할 AI 과제가 없습니다. 둘째 줄부터 내용을 넣어 주세요.")
+            raise ValidationError("등록할 과제가 없습니다. 둘째 줄부터 내용을 넣어 주세요.")
         if len(ok_rows) + len(errors) > MAX_IMPORT_ROWS:
             raise ValidationError(f"한 번에 {MAX_IMPORT_ROWS}건까지만 올릴 수 있습니다.")
         dry = parse_qs(urlsplit(self.path).query).get("dry") == ["1"]
@@ -1099,13 +1099,13 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
         body = self._body()
         ids = body.get("ids") if isinstance(body, dict) else None
         if not isinstance(ids, list) or not ids or len(ids) > 5000:
-            raise ValidationError("삭제할 AI 과제를 선택하세요.")
+            raise ValidationError("삭제할 과제를 선택하세요.")
         clean = []
         for v in ids:
             try:
                 clean.append(int(v))
             except (TypeError, ValueError):
-                raise ValidationError("AI 과제 ID가 올바르지 않습니다.")
+                raise ValidationError("과제 ID가 올바르지 않습니다.")
         gone = ai_store.delete_many(clean)
         sync_tasks_with_projects()
         if gone:
@@ -1126,7 +1126,7 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
             body = self._body() or {}
             old = body.get("from")
             changed, new = cat_store.rename(old, body.get("to"))
-            work_log.record(me, "category_rename", changed, detail=f"분류 이름 변경: {old} → {new} (AI 과제 {len(changed)}건 함께 변경)")
+            work_log.record(me, "category_rename", changed, detail=f"분류 이름 변경: {old} → {new} (과제 {len(changed)}건 함께 변경)")
             return self._json(HTTPStatus.OK, {**cat_store.summary(), "renamed": len(changed)})
         if method == "DELETE":
             name = (parse_qs(urlsplit(self.path).query).get("name") or [""])[0]
@@ -1202,6 +1202,7 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
                 me = self._user()
                 if me["role"] != "admin":   # 일반회원이 등록하면 본인이 그 과제의 과제책임자
                     fields["ownerName"] = me["name"]
+                    fields["ownerDept"] = me.get("dept") or fields["ownerDept"]   # 소속부서도 본인 부서 (신규작성 창에서 편집 제한)
                     # 일반회원의 신규작성은 바로 등록하지 않고 신청으로 쌓는다 → 사이트관리자가 승인해야 등록된다
                     return approval.submit(self, me, fields, ai_store)
                 item = ai_store.create(fields)
@@ -1232,7 +1233,7 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
             if item is not None:
                 sync_tasks_with_projects()
             if item is None:
-                return self._json(HTTPStatus.NOT_FOUND, {"error": "AI 과제를 찾을 수 없습니다."})
+                return self._json(HTTPStatus.NOT_FOUND, {"error": "과제를 찾을 수 없습니다."})
             self._json(HTTPStatus.OK, item)
 
         self._handle_write(update)
