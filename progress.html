@@ -259,6 +259,8 @@
     <textarea id="nPurpose" maxlength="2000" placeholder="과제를 만든 목적이나 활용하고 싶은 이유를 설명해 주세요."></textarea>
     <label for="nCategory">분류 <i>*</i></label>
     <select id="nCategory"></select>
+    <label for="nDue">마감일 <i>*</i></label>
+    <input type="date" id="nDue">
     <label for="nOwnerName">과제책임자 이름 <i>*</i></label>
     <input type="text" id="nOwnerName" maxlength="50">
     <label for="nOwnerDept">과제책임자 소속부서 <i>*</i></label>
@@ -560,7 +562,7 @@ async function loadCategories(){
 }
 function openNew(){
   const u=(typeof Auth!=='undefined'&&Auth.user&&!Auth.preview)?Auth.user:null;
-  $('nTitle').value='';$('nPurpose').value='';$('nErr').textContent='';
+  $('nTitle').value='';$('nPurpose').value='';$('nDue').value='';$('nErr').textContent='';
   $('nCategory').innerHTML='<option value="">선택</option>'+CATEGORIES.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
   $('nOwnerName').value=u?u.name:'';
   $('nOwnerName').readOnly=!!u&&u.role!=='admin';
@@ -580,8 +582,8 @@ $('newForm').addEventListener('submit',async e=>{
   if(newSaving)return;
   const r=document.querySelector('input[name=nAccess]:checked');
   const f={title:$('nTitle').value.trim(),purpose:$('nPurpose').value.trim(),category:$('nCategory').value,
-    ownerName:$('nOwnerName').value.trim(),ownerDept:$('nOwnerDept').value.trim(),access:r?r.value:''};
-  const miss=[['title','과제명칭','nTitle'],['purpose','과제설명','nPurpose'],['category','분류','nCategory'],['ownerName','과제책임자 이름','nOwnerName'],['ownerDept','소속부서','nOwnerDept'],['access','공개 여부','']].find(([k])=>!f[k]);
+    ownerName:$('nOwnerName').value.trim(),ownerDept:$('nOwnerDept').value.trim(),access:r?r.value:'',due:$('nDue').value};
+  const miss=[['title','과제명칭','nTitle'],['purpose','과제설명','nPurpose'],['category','분류','nCategory'],['ownerName','과제책임자 이름','nOwnerName'],['ownerDept','소속부서','nOwnerDept'],['access','공개 여부',''],['due','마감일','nDue']].find(([k])=>!f[k]);
   if(miss){$('nErr').textContent=`${miss[1]}을(를) 입력하세요.`;if(miss[2])$(miss[2]).focus();return}
   newSaving=true;$('nSave').disabled=true;$('nErr').textContent='';
   try{
@@ -638,6 +640,7 @@ function openReq(r){
     ['분류',esc(f.category)],
     ['과제책임자',`${esc(f.ownerName)}${f.ownerDept?` <span class="sub">(${esc(f.ownerDept)})</span>`:''}`],
     ['공개 여부',`<span class="tag acc${f.access==='공개'?' pub':''}">${esc(f.access)}</span>`],
+    ['마감일',esc(f.due)],
     ['신청자',`${esc(r.requesterName)}${r.requesterEmpNo?` <span class="sub">${esc(r.requesterEmpNo)}</span>`:''}${r.requesterDept?` <span class="sub">· ${esc(r.requesterDept)}</span>`:''}`],
     ['신청일시',day(r.requestedAt)],
     ['신청 상태',pend?'<span class="tag" style="background:#fa8c16">승인 대기</span>':'<span class="tag" style="background:#ff4d4f">반려</span>'],

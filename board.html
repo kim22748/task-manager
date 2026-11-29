@@ -184,7 +184,8 @@ function openDlg(p){
   if(!editing){
     const mine=myPublished();
     if(!mine.length){showError(me()&&me().role==='admin'?'서비스 게시 완료된 과제가 아직 없습니다.':'서비스 게시 완료된 내 과제가 없어 글을 올릴 수 없습니다. 과제가 서비스 게시된 뒤에 올려 주세요.');return}
-    $('pTask').innerHTML=mine.map(t=>`<option value="${esc(t.id)}">${esc(t.title)}${me().role==='admin'&&t.assignee?` (${esc(t.assignee)})`:''}</option>`).join('');
+    // 보기: '과제명, 과제책임자 (사번)' — 동명이인도 구분되도록 사번을 함께 보인다
+    $('pTask').innerHTML=mine.map(t=>`<option value="${esc(t.id)}">${esc(t.title)}${t.assignee?`, ${esc(t.assignee)}${t.assigneeEmpNo?` (${esc(t.assigneeEmpNo)})`:''}`:''}</option>`).join('');
   }
   $('dlgTitle').textContent=editing?'글 수정':'글쓰기';
   $('taskField').hidden=!!editing;

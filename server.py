@@ -116,6 +116,7 @@ AI_COLUMNS = [
     ("ownerName", "과제책임자", ("과제책임자 이름", "책임자"), 14),
     ("ownerDept", "소속부서", ("과제책임자 소속부서", "부서"), 16),
     ("access", "공개 여부", ("접근권한범위", "접근권한", "공개여부"), 14),
+    ("due", "마감일", ("마감기한", "마감 일자", "마감일자"), 12),   # 과제 진행의 마감일 (과제 정보가 아니라 진행 기록에 저장)
 ]
 MAX_XLSX = 5 * 1024 * 1024   # 올리는 엑셀 파일 최대 크기
 MAX_IMPORT_ROWS = 1000
@@ -608,6 +609,37 @@ def clean_ai_project(body):
     }
 
 
+def clean_due(value):
+    """마감일(필수): YYYY-MM-DD. 엑셀에서 날짜 칸으로 읽힌 숫자(1900 날짜 체계 일련번호)와 2026.12.31·2026/12/31 도 받는다."""
+    v = str(value if value is not None else "").strip()
+    if not v:
+        raise ValidationError("마감일을 입력하세요.")
+    if re.fullmatch(r"\d{5}(\.0+)?", v):                   # 엑셀 날짜 일련번호 (예: 46022 → 2025-12-31)
+        return (date(1899, 12, 30) + timedelta(days=int(float(v)))).isoformat()
+    v = re.sub(r"[./]", "-", v.split(" ")[0].split("T")[0])
+    try:
+        return date.fromisoformat("-".join(p.zfill(2) for p in v.split("-"))).isoformat()
+    except ValueError:
+        raise ValidationError("마감일 형식이 올바르지 않습니다. (YYYY-MM-DD)")
+
+
+def set_initial_due(dues):
+    """새로 만든 과제의 진행 기록에 처음 마감일을 적는다. dues: {과제 id: 'YYYY-MM-DD'}.
+    마감일은 과제 정보(ai_projects)가 아니라 과제 진행(tasks)에 두므로, 과제를 만들고 1:1 동기화로 진행 기록이 생긴 뒤에 넣는다.
+    처음 값이라 변경 이력에는 남기지 않는다."""
+    if not dues:
+        return
+    with store.lock:
+        tasks = store._read()
+        hit = False
+        for t in tasks:
+            if t.get("projectId") in dues and not t.get("due"):
+                t["due"] = dues[t["projectId"]]
+                hit = True
+        if hit:
+            store._write(tasks)
+
+
 def resolve_owner(fields, emp=None):
     """과제책임자를 사번으로 정해 fields["ownerEmpNo"] 에 적는다. 권한은 이름이 아니라 이 사번으로 판단한다(동명이인 대비).
 
@@ -999,6 +1031,10 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
         self._json(HTTPStatus.NO_CONTENT)
 
     # ---- 로그인·권한 검사를 거쳐 실행 ----
+    def _set_initial_due(self, dues):
+        """approval.py 가 신청을 승인한 뒤 처음 마감일을 넣을 때 쓴다."""
+        set_initial_due(dues)
+
     def _actor(self):
         """변경 이력에 남길 작업자 이름 (로그인한 사용자)."""
         u = self._user()
@@ -1125,12 +1161,14 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
         self._require(admin=True)
         fmt = lambda v: str(v or "").replace("T", " ")[:19]
         items = sorted(ai_store.list(), key=lambda t: str(t.get("updatedAt", "")), reverse=True)
+        dues = {t.get("projectId"): t.get("due", "") for t in store.list()}   # 마감일은 과제 진행 기록에 있다
+        items = [{**t, "due": dues.get(t.get("id"), "")} for t in items]
         rows = [[t.get(k, "") for k, *_r in AI_COLUMNS] + [fmt(t.get("createdAt")), fmt(t.get("updatedAt"))] for t in items]
         self._send_xlsx(self._ai_xlsx(rows, ("등록일시", "수정일시")), f"과제목록_{date.today().strftime('%Y%m%d')}.xlsx")
 
     def _ai_template(self):
         self._require(admin=True)
-        sample = [["(예시) 회의록 요약 도우미", "회의 녹취를 요약해 결정 사항을 정리한다. 이 줄은 지우고 쓰세요.", cat_store.list()[0], "기획중", "홍길동", "데이터운영팀", "소속부서"]]
+        sample = [["(예시) 회의록 요약 도우미", "회의 녹취를 요약해 결정 사항을 정리한다. 이 줄은 지우고 쓰세요.", cat_store.list()[0], "기획중", "홍길동", "데이터운영팀", "공개", (date.today() + timedelta(days=90)).isoformat()]]
         self._send_xlsx(self._ai_xlsx(sample), "과제_올리기_양식.xlsx")
 
     def _ai_import(self):
@@ -1174,6 +1212,7 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
                 continue                      # 양식의 예시 줄
             try:
                 fields = resolve_owner(clean_ai_project(body))
+                fields["due"] = clean_due(body.get("due"))   # 마감일 필수
             except ValidationError as e:
                 errors.append({"row": n, "error": str(e)})
                 continue
@@ -1194,8 +1233,9 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
             status = HTTPStatus.OK if dry else HTTPStatus.BAD_REQUEST
             return self._json(status, {"dry": True, "count": len(ok_rows), "rows": ok_rows[:200], "errors": errors,
                                        **({} if dry else {"error": f"틀린 행이 {len(errors)}개 있어 아무것도 저장하지 않았습니다."})})
-        created = ai_store.create_many([{k: v for k, v in row.items() if k != "row"} for row in ok_rows])
+        created = ai_store.create_many([{k: v for k, v in row.items() if k not in ("row", "due")} for row in ok_rows])
         sync_tasks_with_projects()
+        set_initial_due({it["id"]: row["due"] for it, row in zip(created, ok_rows)})
         name = (parse_qs(urlsplit(self.path).query).get("name") or [""])[0]
         work_log.record(self._user(), "ai_import", created, file_name=name)
         self._json(HTTPStatus.CREATED, {"created": len(created)})
@@ -1307,16 +1347,20 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
             return self._handle_write(create)
         if route == "/api/ai-projects":
             def create_ai():
-                fields = clean_ai_project(self._body())
+                body = self._body()
+                fields = clean_ai_project(body)
+                due = clean_due(body.get("due"))   # 마감일 필수 (과제 진행 기록에 저장)
                 me = self._user()
                 if me["role"] != "admin":   # 일반회원이 등록하면 본인이 그 과제의 과제책임자
                     fields["ownerName"] = me["name"]
                     fields["ownerDept"] = me.get("dept") or fields["ownerDept"]   # 소속부서도 본인 부서 (신규작성 창에서 편집 제한)
                     fields["ownerEmpNo"] = me.get("empNo", "")                     # 권한은 사번으로 판단
+                    fields["due"] = due                                            # 승인할 때 진행 기록에 넣는다 (approval.py)
                     # 일반회원의 신규작성은 바로 등록하지 않고 신청으로 쌓는다 → 사이트관리자가 승인해야 등록된다
                     return approval.submit(self, me, fields, ai_store)
                 item = ai_store.create(resolve_owner(fields))   # 사이트관리자: 과제책임자 칸(이름 또는 사번)으로 사번을 정한다
                 sync_tasks_with_projects()
+                set_initial_due({item["id"]: due})
                 self._json(HTTPStatus.CREATED, item)
             return self._handle_write(create_ai)
         if route == "/api/tasks/import":
@@ -1371,6 +1415,8 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
             if "s" in body:
                 fields["s"] = clean_status(body["s"])
             fields.update(clean_extra(body))
+            if "due" in body and not fields.get("due"):
+                raise ValidationError("마감일을 입력하세요. 마감일은 지울 수 없습니다.")
             if "participants" in body:
                 cur_task = store.get(task_id) or {}
                 fields["participants"] = clean_participants(body["participants"], cur_task.get("participants"))

@@ -159,7 +159,7 @@
       <label for="eAccess">공개 여부 <i>*</i></label>
       <select id="eAccess"></select>
     </div>
-    <label for="eDue">마감일 <span class="sub">(선택)</span></label>
+    <label for="eDue">마감일 <i>*</i></label>
     <input type="date" id="eDue">
     <label for="ePri">우선순위</label>
     <select id="ePri"><option value="high">높음</option><option value="mid">보통</option><option value="low">낮음</option></select>
@@ -526,6 +526,7 @@ $('editForm').addEventListener('submit',async e=>{
   const t=task,a=ai;
   if(!t||!canEdit(t))return;
   const f={due:$('eDue').value,priority:$('ePri').value,memo:$('eMemo').value.trim()};
+  if(!f.due){$('eErr').textContent='마감일을 입력하세요.';$('eDue').focus();return}   // 마감일 필수 (서버도 지우지 못하게 막음)
   let af=null;
   if(a){
     af={title:$('eTitle').value.trim(),purpose:$('ePurpose').value.trim(),category:$('eCat').value,ownerName:$('eOwner').value.trim(),ownerDept:$('eDept').value.trim(),access:$('eAccess').value};

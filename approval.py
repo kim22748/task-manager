@@ -99,10 +99,13 @@ def _approve(h, rid, ai_store, sync):
             raise ValidationError("등록 신청을 찾을 수 없습니다.", HTTPStatus.NOT_FOUND)
         fields = dict(req["fields"])
         fields.setdefault("ownerEmpNo", req.get("requesterEmpNo", ""))   # 신청자가 과제책임자 (권한은 사번으로 판단)
+        due = fields.pop("due", "")     # 마감일은 과제 정보가 아니라 진행 기록에 넣는다
         item = ai_store.create(fields)   # 같은 명칭·과제책임자가 그사이 생겼으면 여기서 409
         items.remove(req)
         _write(items)
     sync()   # 과제 진행 기록을 함께 만든다
+    if due:
+        h._set_initial_due({item["id"]: due})
     work_log.record(admin, "request_approve", [item], detail=f"신청자 {req.get('requesterName', '')}({req.get('requesterEmpNo', '')})의 신규 과제 등록 승인")
     h._json(HTTPStatus.CREATED, item)
 

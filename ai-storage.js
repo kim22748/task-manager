@@ -125,10 +125,18 @@ const AIStorage = (() => {
     /** fields: { title, purpose, category, ownerName, ownerDept, access } — 개발단계(stage)는 안 보내도 된다(기획중에서 시작, 이후 진행률을 따라감) */
     async create(fields) {
       if (mode === 'server') return request('POST', API, fields);
+      const { due, ...rest } = fields;   // 마감일은 과제 정보가 아니라 과제 진행 기록에 둔다 (서버와 같은 규칙)
       const items = readLocal();
-      checkDup(items, fields);
-      const item = { id: Date.now(), ...fields, createdAt: nowIso(), updatedAt: nowIso() };
+      checkDup(items, rest);
+      const item = { id: Date.now(), ...rest, createdAt: nowIso(), updatedAt: nowIso() };
       items.unshift(item); writeLocal(items); mirrorTasks(items);
+      if (due) {
+        try {
+          const tasks = JSON.parse(localStorage.getItem(TASK_KEY)) || [];
+          const t = tasks.find(x => x.projectId === item.id);
+          if (t) { t.due = due; localStorage.setItem(TASK_KEY, JSON.stringify(tasks)); }
+        } catch (e) {}
+      }
       return item;
     },
 
