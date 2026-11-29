@@ -97,7 +97,9 @@ def _approve(h, rid, ai_store, sync):
         req = next((r for r in items if r["id"] == rid), None)
         if req is None:
             raise ValidationError("등록 신청을 찾을 수 없습니다.", HTTPStatus.NOT_FOUND)
-        item = ai_store.create(dict(req["fields"]))   # 같은 명칭·과제책임자가 그사이 생겼으면 여기서 409
+        fields = dict(req["fields"])
+        fields.setdefault("ownerEmpNo", req.get("requesterEmpNo", ""))   # 신청자가 과제책임자 (권한은 사번으로 판단)
+        item = ai_store.create(fields)   # 같은 명칭·과제책임자가 그사이 생겼으면 여기서 409
         items.remove(req)
         _write(items)
     sync()   # 과제 진행 기록을 함께 만든다

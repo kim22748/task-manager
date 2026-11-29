@@ -608,6 +608,31 @@ def clean_ai_project(body):
     }
 
 
+def resolve_owner(fields, emp=None):
+    """과제책임자를 사번으로 정해 fields["ownerEmpNo"] 에 적는다. 권한은 이름이 아니라 이 사번으로 판단한다(동명이인 대비).
+
+    emp 가 있으면 그 사용자. 없으면 과제책임자 칸의 값으로 찾는다: 6자리 숫자면 사번, 아니면 이름.
+    같은 이름의 사용자가 둘 이상이면 누구인지 알 수 없으므로 거절하고 사번을 적어 달라고 안내한다.
+    사용자 목록에 없는 이름(예: 퇴사자·외부 인원)은 사번 없이 저장한다 — 그 과제는 사이트관리자만 관리할 수 있다.
+    승인 대기·반려된 가입자는 찾지 않는다.
+    """
+    users = [u for u in users_store.all() if u.get("status") in ("active", "inactive")]
+    name = (fields.get("ownerName") or "").strip()
+    if not emp and re.fullmatch(r"\d{6}", name):
+        emp = name
+    if emp:
+        u = next((u for u in users if u.get("empNo") == emp), None)
+        if u is None:
+            raise ValidationError(f"사번 {emp} 인 사용자가 없습니다. 과제책임자 칸을 확인하세요.")
+        fields["ownerName"], fields["ownerEmpNo"] = u["name"], u["empNo"]
+        return fields
+    same = [u for u in users if (u.get("name") or "").strip() == name]
+    if len(same) > 1:
+        raise ValidationError(f"'{name}' 이름의 사용자가 {len(same)}명 있습니다. 과제책임자 칸에 이름 대신 사번(6자리)을 입력하세요.")
+    fields["ownerEmpNo"] = same[0]["empNo"] if same else ""
+    return fields
+
+
 _demo_tasks, _demo_ai = demo_items()
 store = TaskStore(DATA_FILE, seed=_demo_tasks)
 ai_store = AIProjectStore(AI_DATA_FILE, seed=_demo_ai)
@@ -625,6 +650,26 @@ def migrate_access():
 
 
 migrate_access()
+
+
+def migrate_owner_empno():
+    """과제책임자 사번(ownerEmpNo)이 없는 예전 과제에 한 번 채운다: 같은 이름의 사용자가 한 명뿐이면 그 사번.
+    동명이인이거나 사용자 목록에 없는 이름이면 빈 값("")으로 두어 사이트관리자만 관리하게 한다(과제 상세의 '수정'에서
+    과제책임자 칸에 사번을 넣으면 정해진다). 키가 이미 있는 과제(빈 값 포함)는 건드리지 않으므로, 나중에 같은 이름의
+    사람이 가입해도 그 사람에게 권한이 넘어가지 않는다."""
+    items = ai_store.list()
+    todo = [it for it in items if "ownerEmpNo" not in it]
+    for it in todo:
+        try:
+            resolve_owner(it)
+        except ValidationError:
+            it["ownerEmpNo"] = ""
+    if todo:
+        ai_store.replace_all(items)
+    return len(todo)
+
+
+migrate_owner_empno()
 
 
 class CategoryStore:
@@ -757,7 +802,7 @@ def sync_tasks_with_projects():
                 by_pid[pid] = t
             else:
                 loose.setdefault(_key(t.get("title"), t.get("assignee")), []).append(t)
-        keep, created, updated, linked, moved, staged = [], 0, 0, 0, 0, 0
+        keep, created, updated, linked, moved, staged, emp_fixed = [], 0, 0, 0, 0, 0, 0
         for pr in projects:
             t = by_pid.get(pr["id"])
             if t is None:                          # 예전 기록을 명칭+담당자로 연결
@@ -770,7 +815,8 @@ def sync_tasks_with_projects():
                 s, prog = STAGE_TO_TASK.get(norm_stage(pr.get("stage")), ("todo", 0))
                 t = {"id": store._new_id(tasks + keep), "projectId": pr["id"], "title": pr["title"], "s": s,
                      "date": str(pr.get("createdAt") or date.today().isoformat())[:10],
-                     "assignee": pr.get("ownerName", ""), "due": "", "priority": "mid", "memo": "",
+                     "assignee": pr.get("ownerName", ""), "assigneeEmpNo": pr.get("ownerEmpNo", ""),
+                     "due": "", "priority": "mid", "memo": "",
                      "progress": prog, "history": [stamp("과제와 함께 생성")]}
                 created += 1
             else:
@@ -779,6 +825,9 @@ def sync_tasks_with_projects():
                     change["title"] = pr["title"]
                 if t.get("assignee") != pr.get("ownerName"):
                     change["assignee"] = pr.get("ownerName", "")
+                if t.get("assigneeEmpNo") != pr.get("ownerEmpNo", ""):   # 권한 판단용 사번 (이력에는 남기지 않음)
+                    t["assigneeEmpNo"] = pr.get("ownerEmpNo", "")
+                    emp_fixed += 1
                 if change:
                     text = describe_changes(t, change)
                     t.update(change)
@@ -801,7 +850,7 @@ def sync_tasks_with_projects():
         removed = [t for t in tasks if id(t) not in kept_ids]
         # 지워진 AI 과제에 딸린 기록(정상 삭제)은 'AI 과제 삭제' 기록에 이미 들어가므로, 연결이 없거나 겹친 기록만 따로 남긴다
         orphans = [t for t in removed if t.get("projectId") is None or t.get("projectId") in pids]
-        if created or updated or linked or removed or moved:
+        if created or updated or linked or removed or moved or emp_fixed:
             keep.sort(key=lambda t: t["id"], reverse=True)    # 최신 등록이 위로
             store._write(keep)
         if staged:
@@ -827,6 +876,7 @@ def reset_demo():
     board.reset()
     approval.reset()
     cat_store._write(list(AI_CATEGORIES))
+    migrate_owner_empno()
     sync_tasks_with_projects()
 
 
@@ -959,8 +1009,7 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
         me = self._user() or {}
         if me.get("role") == "admin":
             return "admin"
-        owner = (task.get("assignee") or "").strip()
-        if owner and owner == (me.get("name") or "").strip():
+        if task.get("assigneeEmpNo") and task.get("assigneeEmpNo") == me.get("empNo"):   # 이름이 아니라 사번으로 (동명이인 대비)
             return "owner"
         if any(p.get("empNo") == me.get("empNo") for p in task.get("participants") or []):
             return "member"
@@ -972,11 +1021,68 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
         if task is not None and self._task_role(task) not in allow:
             raise ValidationError(message, HTTPStatus.FORBIDDEN)
 
+    # ---- 비공개 과제 보호 (서버에서 막는다) ----
+    # 세부사항을 볼 수 있는 사람: 공개 과제는 로그인한 모두, 비공개 과제는 사이트관리자·그 과제의 과제책임자·과제참여자.
+    # 볼 수 없는 과제도 목록·건수(대시보드·세부 진행 현황)에는 나와야 하므로 지우지 않고, 세부사항만 비워서 보낸다.
+    #   과제 진행: memo·history·participants 를 비우고, files 는 개수만 남긴다(이름·설명·id 없음). locked=True 를 붙인다.
+    #   AI 과제: purpose(과제설명)를 비우고 locked=True 를 붙인다.
+    # 첨부 목록·내려받기는 403 으로 거절한다. (화면은 locked 과제를 누르면 '과제책임자에게 요청하세요' 안내를 띄운다)
+    def _view_context(self):
+        """(사이트관리자인지, 과제id → 볼 수 있는지 판정 함수, AI 과제id → 볼 수 있는지 판정 함수)"""
+        me = self._user() or {}
+        if me.get("role") == "admin":
+            return True, (lambda t: True), (lambda a: True)
+        emp = me.get("empNo")
+        projects = {a.get("id"): a for a in ai_store.list()}
+        tasks = store.list()
+
+        def role_ok(t):
+            return ((t.get("assigneeEmpNo") and t.get("assigneeEmpNo") == emp)
+                    or any(p.get("empNo") == emp for p in t.get("participants") or []))
+
+        def task_ok(t):
+            a = projects.get(t.get("projectId"))
+            return (a is not None and a.get("access") == "공개") or role_ok(t)
+
+        member_projects = {t.get("projectId") for t in tasks if role_ok(t)}
+
+        def ai_ok(a):
+            return (a.get("access") == "공개" or (a.get("ownerEmpNo") and a.get("ownerEmpNo") == emp)
+                    or a.get("id") in member_projects)
+        return False, task_ok, ai_ok
+
+    def _tasks_for_viewer(self):
+        admin, task_ok, _ = self._view_context()
+        items = store.list()
+        if admin:
+            return items
+        out = []
+        for t in items:
+            if task_ok(t):
+                out.append(t)
+            else:
+                out.append({**t, "memo": "", "history": [], "participants": [],
+                            "files": [{} for _ in t.get("files") or []], "locked": True})
+        return out
+
+    def _ai_for_viewer(self):
+        admin, _, ai_ok = self._view_context()
+        items = ai_store.list()
+        if admin:
+            return items
+        return [a if ai_ok(a) else {**a, "purpose": "", "locked": True} for a in items]
+
+    def _check_task_view(self, task_id):
+        """첨부 목록·내려받기: 세부사항을 볼 수 있는 사람만 (없는 과제는 뒤에서 404)."""
+        task = store.get(task_id)
+        if task is not None and not self._view_context()[1](task):
+            raise ValidationError("비공개 과제입니다. 세부사항은 이 과제의 과제책임자와 과제참여자만 볼 수 있습니다.", HTTPStatus.FORBIDDEN)
+
     def _check_ai_owner(self, item_id, message):
         """AI 과제 수정·삭제: 사이트관리자와 그 과제의 과제책임자만."""
         me = self._user() or {}
         item = next((a for a in ai_store.list() if a.get("id") == item_id), None)
-        if item is not None and me.get("role") != "admin" and (item.get("ownerName") or "").strip() != (me.get("name") or "").strip():
+        if item is not None and me.get("role") != "admin" and not (item.get("ownerEmpNo") and item.get("ownerEmpNo") == me.get("empNo")):
             raise ValidationError(message, HTTPStatus.FORBIDDEN)
 
     def _handle_read(self, fn):
@@ -1067,7 +1173,7 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
             if body["title"].startswith("(예시)"):
                 continue                      # 양식의 예시 줄
             try:
-                fields = clean_ai_project(body)
+                fields = resolve_owner(clean_ai_project(body))
             except ValidationError as e:
                 errors.append({"row": n, "error": str(e)})
                 continue
@@ -1146,11 +1252,14 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
         m = FILE_ROUTE.match(route)
         if m:
             tid, fid = int(m.group(1)), m.group(2)
-            return self._handle_read(lambda: self._file_download(tid, fid) if fid else self._file_list(tid))
+            def read_file():
+                self._check_task_view(tid)   # 비공개 과제의 첨부는 과제책임자·과제참여자·사이트관리자만
+                self._file_download(tid, fid) if fid else self._file_list(tid)
+            return self._handle_read(read_file)
         if route == "/api/tasks":
-            return self._handle_read(lambda: self._json(HTTPStatus.OK, store.list()))
+            return self._handle_read(lambda: self._json(HTTPStatus.OK, self._tasks_for_viewer()))
         if route == "/api/ai-projects":
-            return self._handle_read(lambda: self._json(HTTPStatus.OK, ai_store.list()))
+            return self._handle_read(lambda: self._json(HTTPStatus.OK, self._ai_for_viewer()))
         if route == "/api/ai-projects/export":
             return self._handle(self._ai_export)
         if route == "/api/ai-projects/template":
@@ -1203,9 +1312,10 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
                 if me["role"] != "admin":   # 일반회원이 등록하면 본인이 그 과제의 과제책임자
                     fields["ownerName"] = me["name"]
                     fields["ownerDept"] = me.get("dept") or fields["ownerDept"]   # 소속부서도 본인 부서 (신규작성 창에서 편집 제한)
+                    fields["ownerEmpNo"] = me.get("empNo", "")                     # 권한은 사번으로 판단
                     # 일반회원의 신규작성은 바로 등록하지 않고 신청으로 쌓는다 → 사이트관리자가 승인해야 등록된다
                     return approval.submit(self, me, fields, ai_store)
-                item = ai_store.create(fields)
+                item = ai_store.create(resolve_owner(fields))   # 사이트관리자: 과제책임자 칸(이름 또는 사번)으로 사번을 정한다
                 sync_tasks_with_projects()
                 self._json(HTTPStatus.CREATED, item)
             return self._handle_write(create_ai)
@@ -1229,7 +1339,13 @@ class Handler(AuthMixin, SimpleHTTPRequestHandler):
 
         def update():
             self._check_ai_owner(self._task_id(), "과제는 이 과제의 과제책임자와 사이트관리자만 수정할 수 있습니다.")
-            item = ai_store.update(self._task_id(), clean_ai_project(self._body()))
+            fields = clean_ai_project(self._body())
+            cur = next((a for a in ai_store.list() if a.get("id") == self._task_id()), None)
+            if cur is not None and fields["ownerName"] == cur.get("ownerName") and "ownerEmpNo" in cur:
+                fields["ownerEmpNo"] = cur["ownerEmpNo"]   # 과제책임자를 바꾸지 않았으면 사번도 그대로
+            else:
+                resolve_owner(fields)                      # 바꿨으면 이름(또는 사번)으로 다시 찾는다
+            item = ai_store.update(self._task_id(), fields)
             if item is not None:
                 sync_tasks_with_projects()
             if item is None:

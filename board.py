@@ -118,7 +118,7 @@ def _create(h, store):
         raise ValidationError("과제를 선택하세요.")
     if not task.get("registered"):
         raise ValidationError("서비스 게시 완료된 과제만 올릴 수 있습니다.")
-    if user["role"] != "admin" and (task.get("assignee") or "").strip() != (user.get("name") or "").strip():
+    if user["role"] != "admin" and not (task.get("assigneeEmpNo") and task.get("assigneeEmpNo") == user.get("empNo")):   # 사번으로 (동명이인 대비)
         raise ValidationError("내가 과제책임자인 과제만 올릴 수 있습니다.", HTTPStatus.FORBIDDEN)
     now = _now()
     with _lock:

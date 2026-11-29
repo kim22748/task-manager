@@ -128,7 +128,7 @@ const me=()=>(typeof Auth!=='undefined'&&Auth.user&&!Auth.preview)?Auth.user:nul
 const canEdit=p=>{const u=me();return !!u&&(u.role==='admin'||p.authorEmpNo===u.empNo)};
 // 글을 올릴 수 있는 과제: 서비스 게시 완료 + (사이트관리자는 전부, 그 밖에는 내가 과제책임자인 과제)
 // 계정은 사이트관리자/일반회원뿐이고 과제책임자는 과제별 역할이라, 글쓰기 버튼은 올릴 과제가 있는 사람에게만 보인다.
-const myPublished=()=>{const u=me();return tasks.filter(t=>t.registered&&u&&(u.role==='admin'||String(t.assignee||'').trim()===String(u.name||'').trim()))};
+const myPublished=()=>{const u=me();return tasks.filter(t=>t.registered&&u&&(u.role==='admin'||(!!t.assigneeEmpNo&&t.assigneeEmpNo===u.empNo)))};
 const showError=m=>{$('err').textContent=m;$('err').hidden=false;$('ok').hidden=true};
 const showOk=m=>{$('ok').textContent=m;$('ok').hidden=false;$('err').hidden=true;clearTimeout(showOk.t);showOk.t=setTimeout(()=>$('ok').hidden=true,4000)};
 

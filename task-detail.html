@@ -201,7 +201,8 @@ function statusTag(t){
 
 // 누가 본 화면인가: 내 과제인지 / 다른 과제책임자의 과제인지 (로그인했을 때만 구분. 서버 없는 미리보기에서는 모두 수정 가능)
 const myName=()=>(typeof Auth!=='undefined'&&Auth.user&&!Auth.preview&&Auth.user.name)||'';
-const isMine=t=>!!myName()&&(t.assignee||'').trim()===myName();
+// 내 과제인지는 이름이 아니라 사번(assigneeEmpNo, 서버가 과제책임자 사번으로 채움)으로 본다 — 동명이인 대비
+const isMine=t=>{const u=me();return !!u&&!!t.assigneeEmpNo&&t.assigneeEmpNo===u.empNo};
 // 세부사항을 볼 수 있는 사람: 공개 과제는 로그인한 모두, 비공개 과제는 그 과제의 과제책임자·과제참여자와 사이트관리자.
 // (서버 없는 미리보기는 로그인이 없어 누구인지 알 수 없으므로 모두 볼 수 있다)
 const me=()=>(typeof Auth!=='undefined'&&Auth.user&&!Auth.preview)?Auth.user:null;
@@ -260,7 +261,7 @@ function aiCard(a){
 // 연결된 진행률 과제가 없는 과제: 과제 정보만 보여 준다
 function renderAIOnly(){
   const a=ai,col=AI_COLOR[a.stage]||'#8c8c8c';
-  const mineAI=!!myName()&&sameKey(a.ownerName)===myName();
+  const mineAI=!!me()&&!!a.ownerEmpNo&&a.ownerEmpNo===me().empNo;
   document.title=`TaskFlow · ${a.title}`;
   $('body').innerHTML=`
   <div style="display:grid;gap:16px">
@@ -297,7 +298,7 @@ function renderPartList(){
 async function openParts(){
   if(!task||!canEdit(task))return;
   $('pErr').textContent='';$('pSearch').value='';$('pSave').disabled=false;
-  try{allUsers=(await loadUsers()).filter(u=>(u.name||'').trim()!==(task.assignee||'').trim())}   // 과제책임자 본인은 뺀다
+  try{allUsers=(await loadUsers()).filter(u=>task.assigneeEmpNo?u.empNo!==task.assigneeEmpNo:(u.name||'').trim()!==(task.assignee||'').trim())}   // 과제책임자 본인은 뺀다
   catch(err){showError(err.message);return}
   const known=new Set(allUsers.map(u=>u.empNo));
   picked=new Set((task.participants||[]).map(u=>u.empNo).filter(e=>known.has(e)));

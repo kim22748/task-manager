@@ -314,13 +314,16 @@ const statusOf=TaskState.useOf;
 const useTag=t=>{const u=statusOf(t);return `<span class="tag" style="background:${STATE_COLOR[u]}">${u}</span>`};
 // 누가 무엇을 누를 수 있나 (서버도 같은 규칙으로 막는다): 게시 요청·취소 = 그 과제의 과제책임자와 사이트관리자, 서비스 게시·해제·활용 종료 = 사이트관리자
 const isAdmin=()=>typeof Auth==='undefined'||!Auth.user||Auth.user.role==='admin';
-const canReq=t=>isAdmin()||(!!myName()&&(t.assignee||'').trim()===myName());
-const mine=t=>!who||(t.assignee||'').trim()===who;
+// 로그인한 본인인지는 이름이 아니라 사번으로 본다(동명이인 대비). 다른 사람을 고른 경우는 이름으로 거른다.
+const meUser=()=>(typeof Auth!=='undefined'&&Auth.user&&!Auth.preview)?Auth.user:null;
+const isMe=w=>{const u=meUser();return !!u&&!!w&&w===(u.name||'').trim()};
+const canReq=t=>isAdmin()||(!!meUser()&&!!t.assigneeEmpNo&&t.assigneeEmpNo===meUser().empNo);
+const mine=t=>!who||(isMe(who)?t.assigneeEmpNo===meUser().empNo:(t.assignee||'').trim()===who);
 // 세부 진행 현황에도 같은 명칭·같은 책임자로 등록된 과제인지 (진행률 과제와 과제의 연결 기준)
 const sameKey=s=>String(s||'').trim();
 const detailHref=t=>`task-detail.html?id=${encodeURIComponent(t.id)}&from=progress`;
 const aiLinked=t=>aiItems.some(p=>sameKey(p.title)===sameKey(t.title)&&sameKey(p.ownerName)===sameKey(t.assignee));
-const mineAI=p=>!who||(p.ownerName||'').trim()===who;
+const mineAI=p=>!who||(isMe(who)?p.ownerEmpNo===meUser().empNo:(p.ownerName||'').trim()===who);
 const focusId=new URLSearchParams(location.search).get('task'); // '세부 진행 현황'에서 넘어온 과제
 function pickWho(){
   const me=myName();let saved='';
